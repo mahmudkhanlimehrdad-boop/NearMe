@@ -81,16 +81,25 @@ export const RegisterPage: React.FC = () => {
 
     setLoading(true);
     try {
-      // Backend age verification check
-      const ageRes = await fetch('/api/auth/validate-age', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ birthDate }),
-      });
-      if (!ageRes.ok) {
-        setError(t('errors.under18'));
-        setLoading(false);
-        return;
+      // Optional Express backend age verification check; static hosts (e.g. Cloudflare Pages)
+      // do not serve /api/* routes, so only reject if the API explicitly returns JSON { valid: false }.
+      try {
+        const ageRes = await fetch('/api/auth/validate-age', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ birthDate }),
+        });
+        const contentType = ageRes.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const ageData = (await ageRes.json()) as { valid?: boolean };
+          if (ageRes.status === 400 && ageData.valid === false) {
+            setError(t('errors.under18'));
+            setLoading(false);
+            return;
+          }
+        }
+      } catch {
+        // Ignore network errors when running on static hosting; local + Firestore 18+ checks remain active.
       }
 
       const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
@@ -109,7 +118,7 @@ export const RegisterPage: React.FC = () => {
       navigate('/onboarding');
     } catch (err) {
       logFirebaseAuthError('RegisterPage.handleRegister', err);
-      setError(formatGoogleAuthError(err, language, t('errors.generic')).message);
+      setError(formatGoogleAuthError(err, language, t('errors.generic'), undefined, 'email').message);
     } finally {
       setLoading(false);
     }
@@ -318,7 +327,21 @@ export const RegisterPage: React.FC = () => {
               className="p-3 rounded-xl bg-[#F05265]/15 border border-[#F05265]/30 text-xs text-[#F05265] space-y-2"
             >
               <p>{googleError.message}</p>
-              {!isInIframe && (
+              {googleError.isUnauthorizedDomain && googleError.unauthorizedHostname && (
+                <div className="flex items-center justify-between gap-2 rounded-lg bg-black/20 px-2.5 py-1.5 font-mono text-[11px] text-white">
+                  <span className="truncate">{googleError.unauthorizedHostname}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void navigator.clipboard?.writeText(googleError.unauthorizedHostname || '')
+                    }
+                    className="shrink-0 font-sans font-semibold text-[#FF8EAA] hover:underline"
+                  >
+                    {language === 'fa' ? 'کپی دامنه' : 'Copy domain'}
+                  </button>
+                </div>
+              )}
+              {!isInIframe && !googleError.isUnauthorizedDomain && (
                 <div className="flex flex-wrap gap-3 pt-1">
                   <button
                     type="button"
@@ -415,7 +438,7 @@ export const LoginPage: React.FC = () => {
       navigate(acc?.onboardingCompleted ? '/nearby' : '/onboarding');
     } catch (err) {
       logFirebaseAuthError('LoginPage.handleLogin', err);
-      setError(formatGoogleAuthError(err, language, t('errors.generic')).message);
+      setError(formatGoogleAuthError(err, language, t('errors.generic'), undefined, 'email').message);
     } finally {
       setLoading(false);
     }
@@ -561,7 +584,21 @@ export const LoginPage: React.FC = () => {
               className="p-3 rounded-xl bg-[#F05265]/15 border border-[#F05265]/30 text-xs text-[#F05265] space-y-2"
             >
               <p>{googleError.message}</p>
-              {!isInIframe && (
+              {googleError.isUnauthorizedDomain && googleError.unauthorizedHostname && (
+                <div className="flex items-center justify-between gap-2 rounded-lg bg-black/20 px-2.5 py-1.5 font-mono text-[11px] text-white">
+                  <span className="truncate">{googleError.unauthorizedHostname}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void navigator.clipboard?.writeText(googleError.unauthorizedHostname || '')
+                    }
+                    className="shrink-0 font-sans font-semibold text-[#FF8EAA] hover:underline"
+                  >
+                    {language === 'fa' ? 'کپی دامنه' : 'Copy domain'}
+                  </button>
+                </div>
+              )}
+              {!isInIframe && !googleError.isUnauthorizedDomain && (
                 <div className="flex flex-wrap gap-3 pt-1">
                   <button
                     type="button"

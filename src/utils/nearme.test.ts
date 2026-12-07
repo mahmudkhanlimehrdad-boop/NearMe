@@ -269,9 +269,20 @@ test('Firebase Auth error parser captures popup-closed-by-user, unauthorized-dom
   assert.equal(domainDetails.isUnauthorizedDomain, true);
   assert.equal(domainDetails.isRecoverablePopupDismissal, false);
   assert.equal(getAuthLogSeverity(domainDetails), 'error');
-  const formattedDomain = formatGoogleAuthError(domainErr, 'en', 'fallback', 'example.run.app');
+  const formattedDomain = formatGoogleAuthError(domainErr, 'en', 'fallback', 'nearme-8f5.pages.dev');
   assert.equal(formattedDomain.code, 'auth/unauthorized-domain');
-  assert.ok(formattedDomain.message.includes('example.run.app'));
+  assert.equal(formattedDomain.isUnauthorizedDomain, true);
+  assert.equal(formattedDomain.unauthorizedHostname, 'nearme-8f5.pages.dev');
+  assert.ok(formattedDomain.message.includes('nearme-8f5.pages.dev'));
+
+  const emailDisabled = formatGoogleAuthError(
+    Object.assign(new Error('auth/operation-not-allowed'), { code: 'auth/operation-not-allowed' }),
+    'fa',
+    'fallback',
+    undefined,
+    'email'
+  );
+  assert.ok(emailDisabled.message.includes('Email/Password'));
 
   const rulesErr = new Error('Missing or insufficient permissions.');
   const formattedRules = formatGoogleAuthError(rulesErr, 'fa', 'fallback');

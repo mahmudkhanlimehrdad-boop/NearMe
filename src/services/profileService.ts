@@ -97,9 +97,12 @@ export async function initializeUserRecords(params: {
     updatedAt: now,
   });
 
+  const cleanName = sanitizeText(params.displayName, 60);
+  const safeDisplayName = cleanName.length >= 2 ? cleanName : 'NearMe Member';
+
   batch.set(doc(db, 'profiles', params.uid), {
     uid: params.uid,
-    displayName: sanitizeText(params.displayName, 60) || 'Member',
+    displayName: safeDisplayName,
     birthDate: params.birthDate,
     age,
     gender: 'other',

@@ -5,6 +5,8 @@ export interface GoogleAuthErrorDetail {
   message: string;
   isIframePopupIssue?: boolean;
   isFirestoreRulesIssue?: boolean;
+  isUnauthorizedDomain?: boolean;
+  unauthorizedHostname?: string;
 }
 
 export interface FirebaseAuthErrorSummary {
@@ -60,7 +62,8 @@ export function formatGoogleAuthError(
   err: unknown,
   language: LanguageCode,
   fallback: string,
-  hostnameOverride?: string
+  hostnameOverride?: string,
+  authMethod: 'google' | 'email' = 'google'
 ): GoogleAuthErrorDetail {
   const isFa = language === 'fa';
   const details = extractFirebaseAuthErrorDetails(err);
@@ -71,17 +74,69 @@ export function formatGoogleAuthError(
   if (details.isUnauthorizedDomain) {
     return {
       code: code || 'auth/unauthorized-domain',
+      isUnauthorizedDomain: true,
+      unauthorizedHostname: host,
       message: isFa
         ? `دامنه فعلی (${host}) در Firebase مجاز نشده است. در Firebase Console به مسیر Authentication → Settings → Authorized domains بروید و دامنه ${host} را اضافه کنید.`
         : `Current domain (${host}) is not authorized in Firebase Console → Authentication → Settings → Authorized domains.`,
     };
   }
   if (code === 'auth/operation-not-allowed' || msg.includes('auth/operation-not-allowed')) {
+    if (authMethod === 'email') {
+      return {
+        code: code || 'auth/operation-not-allowed',
+        message: isFa
+          ? 'ورود با ایمیل و رمز عبور در Firebase Console فعال نیست. در مسیر Authentication → Sign-in method گزینه Email/Password را فعال کنید.'
+          : 'Email/Password sign-in is disabled. Enable Email/Password under Firebase Console → Authentication → Sign-in method.',
+      };
+    }
     return {
       code: code || 'auth/operation-not-allowed',
       message: isFa
         ? 'ورود با گوگل در Firebase Console فعال نیست. در مسیر Authentication → Sign-in method گزینه Google را فعال کنید.'
         : 'Google Sign-In is disabled. Enable Google under Firebase Console → Authentication → Sign-in method.',
+    };
+  }
+  if (code === 'auth/email-already-in-use' || msg.includes('auth/email-already-in-use')) {
+    return {
+      code: code || 'auth/email-already-in-use',
+      message: isFa
+        ? 'این ایمیل قبلاً ثبت‌نام شده است. از صفحه ورود وارد شوید یا با گوگل ادامه دهید.'
+        : 'This email is already registered. Please sign in or continue with Google.',
+    };
+  }
+  if (
+    code === 'auth/invalid-credential' ||
+    code === 'auth/wrong-password' ||
+    code === 'auth/user-not-found'
+  ) {
+    return {
+      code,
+      message: isFa
+        ? 'ایمیل یا رمز عبور نادرست است. دوباره بررسی کنید.'
+        : 'Invalid email or password. Please check your credentials and try again.',
+    };
+  }
+  if (code === 'auth/invalid-email') {
+    return {
+      code,
+      message: isFa ? 'نشانی ایمیل معتبر نیست.' : 'Please enter a valid email address.',
+    };
+  }
+  if (code === 'auth/weak-password') {
+    return {
+      code,
+      message: isFa
+        ? 'رمز عبور ضعیف است و باید حداقل ۶ کاراکتر باشد.'
+        : 'Password is too weak and must be at least 6 characters.',
+    };
+  }
+  if (code === 'auth/too-many-requests') {
+    return {
+      code,
+      message: isFa
+        ? 'تعداد تلاش‌ها زیاد بوده است. چند دقیقه دیگر دوباره امتحان کنید.'
+        : 'Too many attempts. Please wait a few minutes and try again.',
     };
   }
   if (
@@ -132,8 +187,8 @@ export function formatGoogleAuthError(
       code: code || 'firestore/permission-denied',
       isFirestoreRulesIssue: true,
       message: isFa
-        ? 'احراز هویت گوگل انجام شد، اما دسترسی Firestore هنوز باز نشده است. قوانین فایل firestore.rules را در Firebase Console → Firestore Database → Rules منتشر (Publish) کنید.'
-        : 'Google sign-in succeeded, but Firestore blocked profile access. Publish firestore.rules in Firebase Console → Firestore Database → Rules.',
+        ? 'احراز هویت انجام شد، اما دسترسی Firestore هنوز باز نشده است. قوانین فایل firestore.rules را در Firebase Console → Firestore Database → Rules منتشر (Publish) کنید.'
+        : 'Authentication succeeded, but Firestore blocked profile access. Publish firestore.rules in Firebase Console → Firestore Database → Rules.',
     };
   }
   return { code: code || 'auth/unknown', message: msg || fallback };
