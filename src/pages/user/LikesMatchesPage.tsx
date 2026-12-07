@@ -78,15 +78,15 @@ export const LikesMatchesPage: React.FC<{ initialTab?: 'matches' | 'received' | 
 
   return (
     <AppShell>
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div className="max-w-5xl w-full min-w-0 mx-auto px-4 sm:px-6 py-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <h1 className="font-display text-2xl sm:text-3xl font-bold">{t('likes.title')}</h1>
 
-          <div className="inline-flex rounded-xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-1">
+          <div className="grid grid-cols-3 w-full sm:w-auto sm:inline-flex rounded-xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-1 gap-1">
             <button
               type="button"
               onClick={() => setTab('matches')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`min-w-0 px-2 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs leading-snug font-medium transition-colors text-center sm:whitespace-nowrap ${
                 tab === 'matches' ? 'bg-[#FF5277] text-white' : 'text-slate-600 dark:text-[#A7AFBF]'
               }`}
             >
@@ -95,7 +95,7 @@ export const LikesMatchesPage: React.FC<{ initialTab?: 'matches' | 'received' | 
             <button
               type="button"
               onClick={() => setTab('received')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`min-w-0 px-2 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs leading-snug font-medium transition-colors text-center sm:whitespace-nowrap ${
                 tab === 'received' ? 'bg-[#FF5277] text-white' : 'text-slate-600 dark:text-[#A7AFBF]'
               }`}
             >
@@ -104,7 +104,7 @@ export const LikesMatchesPage: React.FC<{ initialTab?: 'matches' | 'received' | 
             <button
               type="button"
               onClick={() => setTab('sent')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`min-w-0 px-2 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs leading-snug font-medium transition-colors text-center sm:whitespace-nowrap ${
                 tab === 'sent' ? 'bg-[#FF5277] text-white' : 'text-slate-600 dark:text-[#A7AFBF]'
               }`}
             >
@@ -121,7 +121,7 @@ export const LikesMatchesPage: React.FC<{ initialTab?: 'matches' | 'received' | 
           </div>
         ) : tab === 'matches' ? (
           matches.length === 0 ? (
-            <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-10 text-center space-y-3">
+            <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 sm:p-10 text-center space-y-3">
               <Heart className="w-10 h-10 text-[#FF5277] mx-auto" />
               <h2 className="font-display text-xl font-bold">{t('likes.emptyMatches')}</h2>
               <p className="text-sm text-slate-600 dark:text-[#A7AFBF] max-w-md mx-auto">

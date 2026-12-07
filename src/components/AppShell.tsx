@@ -56,7 +56,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   };
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-[#F6F7FB] dark:bg-[#0D1018] text-slate-900 dark:text-white">
+    <div className="min-h-dvh flex flex-col md:flex-row bg-[#F6F7FB] dark:bg-[#0D1018] text-slate-900 dark:text-white">
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex md:w-64 lg:w-72 md:flex-col md:fixed md:inset-y-0 md:start-0 border-e border-slate-200 dark:border-white/10 bg-white dark:bg-[#171C28] z-30">
         <div className="h-16 px-6 flex items-center justify-between border-b border-slate-200 dark:border-white/10">
@@ -204,19 +204,19 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 md:ps-64 lg:ps-72 flex flex-col min-h-screen">
+      <div className="flex-1 min-w-0 max-w-full md:ps-64 lg:ps-72 flex flex-col min-h-dvh">
         {/* Compact Mobile Top Bar */}
-        <header className="md:hidden sticky top-0 z-30 h-14 px-4 flex items-center justify-between bg-white/90 dark:bg-[#171C28]/90 backdrop-blur-md border-b border-slate-200 dark:border-white/10">
-          <Link to="/nearby">
+        <header className="md:hidden sticky top-0 z-30 h-14 px-3 sm:px-4 flex items-center justify-between gap-2 bg-white/90 dark:bg-[#171C28]/90 backdrop-blur-md border-b border-slate-200 dark:border-white/10">
+          <Link to="/nearby" className="shrink-0">
             <NearMeLogo size={24} />
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <PWAInstallButton compact />
             <LanguageSelector compact />
             <Link
               to="/notifications"
               aria-label={t('nav.notifications')}
-              className="relative p-2 rounded-lg text-slate-600 dark:text-[#A7AFBF]"
+              className="relative p-1.5 sm:p-2 rounded-lg text-slate-600 dark:text-[#A7AFBF]"
             >
               <Bell className="w-5 h-5" />
               {unreadNotificationsCount > 0 && (
@@ -227,7 +227,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               type="button"
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? t('common.themeLight') : t('common.themeDark')}
-              className="p-2 rounded-lg text-slate-600 dark:text-[#A7AFBF]"
+              className="p-1.5 sm:p-2 rounded-lg text-slate-600 dark:text-[#A7AFBF]"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -248,7 +248,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         )}
 
-        <main className="flex-1 pb-24 md:pb-8">{children}</main>
+        <main className="flex-1 min-w-0 pb-28 md:pb-8">{children}</main>
       </div>
 
       {/* Mobile Bottom Navigation (5 primary sections) */}
@@ -256,7 +256,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#171C28]/95 backdrop-blur-md border-t border-slate-200 dark:border-white/10 pb-safe"
       >
-        <div className="grid grid-cols-5 h-16 items-center">
+        <div className="grid grid-cols-5 items-stretch pt-1.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.path);
@@ -264,11 +264,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <Link
                 key={item.path}
                 to={item.path}
-                className={`relative flex flex-col items-center justify-center h-full min-h-[44px] gap-1 text-[10px] font-medium transition-colors ${
+                className={`relative flex flex-col items-center justify-center min-h-[50px] py-1 px-0.5 gap-1 text-[10px] sm:text-[11px] leading-tight font-medium transition-colors text-center min-w-0 ${
                   active ? 'text-[#FF5277]' : 'text-slate-500 dark:text-[#A7AFBF]'
                 }`}
               >
-                <span className="relative">
+                <span className="relative shrink-0">
                   <Icon className="w-5 h-5" />
                   {item.badge > 0 && (
                     <span className="absolute -top-1.5 -end-2 min-w-[16px] h-4 px-1 rounded-full bg-[#FF5277] text-white text-[10px] flex items-center justify-center tabular-nums">
@@ -276,7 +276,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     </span>
                   )}
                 </span>
-                <span className="truncate max-w-[68px]">{item.label}</span>
+                <span className="truncate max-w-full px-0.5">{item.label}</span>
               </Link>
             );
           })}
