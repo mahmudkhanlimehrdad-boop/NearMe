@@ -29,7 +29,11 @@ import {
   verifyStripeWebhookSignature,
   verifyWebhookRequest,
 } from './payments';
-import { extractFirebaseAuthErrorDetails, formatGoogleAuthError } from './authErrors';
+import {
+  extractFirebaseAuthErrorDetails,
+  formatGoogleAuthError,
+  getAuthLogSeverity,
+} from './authErrors';
 import {
   normalizeFirestoreDatabaseId,
   resolveFirebaseConfig,
@@ -250,6 +254,8 @@ test('Firebase Auth error parser captures popup-closed-by-user, unauthorized-dom
   const popupDetails = extractFirebaseAuthErrorDetails(popupClosedErr);
   assert.equal(popupDetails.code, 'auth/popup-closed-by-user');
   assert.equal(popupDetails.isPopupClosedByUser, true);
+  assert.equal(popupDetails.isRecoverablePopupDismissal, true);
+  assert.equal(getAuthLogSeverity(popupDetails), 'warn');
   assert.equal(popupDetails.isUnauthorizedDomain, false);
   const formattedPopup = formatGoogleAuthError(popupClosedErr, 'fa', 'fallback');
   assert.equal(formattedPopup.code, 'auth/popup-closed-by-user');
@@ -261,6 +267,8 @@ test('Firebase Auth error parser captures popup-closed-by-user, unauthorized-dom
   const domainDetails = extractFirebaseAuthErrorDetails(domainErr);
   assert.equal(domainDetails.code, 'auth/unauthorized-domain');
   assert.equal(domainDetails.isUnauthorizedDomain, true);
+  assert.equal(domainDetails.isRecoverablePopupDismissal, false);
+  assert.equal(getAuthLogSeverity(domainDetails), 'error');
   const formattedDomain = formatGoogleAuthError(domainErr, 'en', 'fallback', 'example.run.app');
   assert.equal(formattedDomain.code, 'auth/unauthorized-domain');
   assert.ok(formattedDomain.message.includes('example.run.app'));

@@ -15,6 +15,7 @@ export interface FirebaseAuthErrorSummary {
   isPopupClosedByUser: boolean;
   isUnauthorizedDomain: boolean;
   isPopupBlocked: boolean;
+  isRecoverablePopupDismissal: boolean;
 }
 
 export function extractFirebaseAuthErrorDetails(err: unknown): FirebaseAuthErrorSummary {
@@ -33,17 +34,26 @@ export function extractFirebaseAuthErrorDetails(err: unknown): FirebaseAuthError
         ? err.message
         : String(err || '');
 
+  const isPopupClosedByUser =
+    code === 'auth/popup-closed-by-user' || message.includes('auth/popup-closed-by-user');
+  const isCancelledPopupRequest =
+    code === 'auth/cancelled-popup-request' || message.includes('auth/cancelled-popup-request');
+
   return {
     name,
     code,
     message,
     customData: errObj.customData ?? null,
-    isPopupClosedByUser:
-      code === 'auth/popup-closed-by-user' || message.includes('auth/popup-closed-by-user'),
+    isPopupClosedByUser,
     isUnauthorizedDomain:
       code === 'auth/unauthorized-domain' || message.includes('auth/unauthorized-domain'),
     isPopupBlocked: code === 'auth/popup-blocked' || message.includes('auth/popup-blocked'),
+    isRecoverablePopupDismissal: isPopupClosedByUser || isCancelledPopupRequest,
   };
+}
+
+export function getAuthLogSeverity(details: FirebaseAuthErrorSummary): 'warn' | 'error' {
+  return details.isRecoverablePopupDismissal ? 'warn' : 'error';
 }
 
 export function formatGoogleAuthError(

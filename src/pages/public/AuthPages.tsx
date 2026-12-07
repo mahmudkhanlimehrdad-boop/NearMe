@@ -8,7 +8,7 @@ import {
   updateProfile,
 } from 'firebase/auth';
 import { useTranslation } from 'react-i18next';
-import { auth, logFirebaseAuthError } from '../../services/firebase';
+import { auth, isEmbeddedIframe, logFirebaseAuthError } from '../../services/firebase';
 import { getUserAccount, initializeUserRecords } from '../../services/profileService';
 import { isAdult18Plus } from '../../utils/validation';
 import { formatGoogleAuthError, type GoogleAuthErrorDetail } from '../../utils/authErrors';
@@ -34,7 +34,7 @@ export const RegisterPage: React.FC = () => {
     signInWithGmailRedirect,
     clearLastAuthError,
   } = useApp();
-  const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
+  const isInIframe = isEmbeddedIframe();
 
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -382,7 +382,7 @@ export const LoginPage: React.FC = () => {
     signInWithGmailRedirect,
     clearLastAuthError,
   } = useApp();
-  const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
+  const isInIframe = isEmbeddedIframe();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

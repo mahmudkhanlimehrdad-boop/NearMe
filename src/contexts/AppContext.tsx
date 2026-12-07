@@ -24,6 +24,7 @@ import {
   ensureGmailAuthConfig,
   ensureGoogleAuthConfig,
   getCachedGmailAccessToken,
+  isEmbeddedIframe,
   logFirebaseAuthError,
   setCachedGmailAccessToken,
   testConnection,
@@ -123,6 +124,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
   const languageRef = useRef<LanguageCode>(language);
   languageRef.current = language;
+  const popupInFlightRef = useRef(false);
 
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     if (typeof window !== 'undefined') {
@@ -380,6 +382,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const signInWithGoogle = useCallback(
     async (birthDate = '1998-01-01'): Promise<GoogleSignInResult> => {
+      if (popupInFlightRef.current) {
+        return { ok: false };
+      }
       setLastAuthError(null);
       const authConfig = ensureGoogleAuthConfig();
       if (!authConfig.valid) {
@@ -397,6 +402,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const { auth: configuredAuth, provider } = authConfig;
+      popupInFlightRef.current = true;
       try {
         const hasGoogleSession = Boolean(
           configuredAuth.currentUser?.providerData.some((p) => p.providerId === 'google.com')
@@ -410,7 +416,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch (err) {
         logFirebaseAuthError('signInWithGoogle', err);
         const details = extractFirebaseAuthErrorDetails(err);
-        const inIframe = typeof window !== 'undefined' && window.self !== window.top;
+        const inIframe = isEmbeddedIframe();
         if (details.isPopupBlocked && !inIframe) {
           try {
             await signInWithRedirect(configuredAuth, provider);
@@ -429,6 +435,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const formatted = formatGoogleAuthError(err, languageRef.current, 'Google sign-in failed');
         setLastAuthError(formatted);
         return { ok: false, error: formatted };
+      } finally {
+        popupInFlightRef.current = false;
       }
     },
     [finalizeGoogleUser]
@@ -436,6 +444,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const signInWithGmail = useCallback(
     async (birthDate = '1998-01-01'): Promise<GoogleSignInResult> => {
+      if (popupInFlightRef.current) {
+        return { ok: false };
+      }
       setLastAuthError(null);
       const authConfig = ensureGmailAuthConfig();
       if (!authConfig.valid) {
@@ -453,6 +464,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const { auth: configuredAuth, provider } = authConfig;
+      popupInFlightRef.current = true;
       try {
         const result = await signInWithPopup(configuredAuth, provider);
         const credential = GoogleAuthProvider.credentialFromResult(result);
@@ -468,7 +480,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch (err) {
         logFirebaseAuthError('signInWithGmail', err);
         const details = extractFirebaseAuthErrorDetails(err);
-        const inIframe = typeof window !== 'undefined' && window.self !== window.top;
+        const inIframe = isEmbeddedIframe();
         if (details.isPopupBlocked && !inIframe) {
           try {
             await signInWithRedirect(configuredAuth, provider);
@@ -487,12 +499,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const formatted = formatGoogleAuthError(err, languageRef.current, 'Gmail sign-in failed');
         setLastAuthError(formatted);
         return { ok: false, error: formatted };
+      } finally {
+        popupInFlightRef.current = false;
       }
     },
     [finalizeGoogleUser]
   );
 
   const connectGmail = useCallback(async (): Promise<GmailConnectResult> => {
+    if (popupInFlightRef.current) {
+      return { ok: false };
+    }
     setLastAuthError(null);
     const authConfig = ensureGmailAuthConfig();
     if (!authConfig.valid) {
@@ -510,6 +527,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const { auth: configuredAuth, provider } = authConfig;
+    popupInFlightRef.current = true;
     try {
       const result = await signInWithPopup(configuredAuth, provider);
       const credential = GoogleAuthProvider.credentialFromResult(result);
@@ -532,6 +550,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const formatted = formatGoogleAuthError(err, languageRef.current, 'Gmail connection failed');
       setLastAuthError(formatted);
       return { ok: false, error: formatted };
+    } finally {
+      popupInFlightRef.current = false;
     }
   }, [finalizeGoogleUser]);
 

@@ -4,7 +4,7 @@ import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
 import { doc, getDocFromServer, initializeFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfigJson from '../../firebase-applet-config.json';
-import { extractFirebaseAuthErrorDetails } from '../utils/authErrors';
+import { extractFirebaseAuthErrorDetails, getAuthLogSeverity } from '../utils/authErrors';
 import {
   resolveFirebaseConfig,
   validateFirebaseAuthSetup,
@@ -218,6 +218,15 @@ export async function testConnection(): Promise<{ state: FirebaseConnectionState
   }
 }
 
+export function isEmbeddedIframe(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
 export function logFirebaseAuthError(stage: string, err: unknown): void {
   const details = extractFirebaseAuthErrorDetails(err);
   const category = details.isPopupClosedByUser
@@ -226,18 +235,21 @@ export function logFirebaseAuthError(stage: string, err: unknown): void {
       ? 'auth/unauthorized-domain'
       : details.code || 'auth/error';
 
-  console.error(
-    `[Firebase Auth][${stage}] ${category}:`,
-    {
-      ...details,
-      origin: typeof window !== 'undefined' ? window.location.origin : '',
-      hostname: typeof window !== 'undefined' ? window.location.hostname : '',
-      inIframe: typeof window !== 'undefined' ? window.self !== window.top : false,
-      authDomain: firebaseConfig.authDomain,
-      projectId: firebaseConfig.projectId,
-    },
-    err
-  );
+  const payload = {
+    ...details,
+    origin: typeof window !== 'undefined' ? window.location.origin : '',
+    hostname: typeof window !== 'undefined' ? window.location.hostname : '',
+    inIframe: isEmbeddedIframe(),
+    authDomain: firebaseConfig.authDomain,
+    projectId: firebaseConfig.projectId,
+  };
+
+  if (getAuthLogSeverity(details) === 'warn') {
+    console.warn(`[Firebase Auth][${stage}] ${category}:`, payload);
+    return;
+  }
+
+  console.error(`[Firebase Auth][${stage}] ${category}:`, payload, err);
 }
 
 export { app, firebaseConfig };
