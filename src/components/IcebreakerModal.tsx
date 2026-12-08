@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { MessageCircle, Send, Sparkles, User, X } from 'lucide-react';
+import { AlertCircle, MessageCircle, Send, Sparkles, User, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { UserProfile } from '../types/nearme';
 
@@ -20,6 +20,7 @@ export const IcebreakerModal: React.FC<IcebreakerModalProps> = ({
 }) => {
   const { t } = useTranslation();
   const [text, setText] = useState('');
+  const [localError, setLocalError] = useState('');
 
   const quickStartersRaw = t('card.quickStarters', { returnObjects: true });
   const quickStarters = Array.isArray(quickStartersRaw)
@@ -29,7 +30,12 @@ export const IcebreakerModal: React.FC<IcebreakerModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim() || sending) return;
-    await onSend(text.trim());
+    setLocalError('');
+    try {
+      await onSend(text.trim());
+    } catch {
+      setLocalError(t('errors.messageFailed'));
+    }
   };
 
   return (
@@ -113,7 +119,10 @@ export const IcebreakerModal: React.FC<IcebreakerModalProps> = ({
             maxLength={400}
             required
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (localError) setLocalError('');
+            }}
             placeholder={t('card.icebreakerPlaceholder')}
             className="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5277] resize-none"
           />
@@ -121,6 +130,16 @@ export const IcebreakerModal: React.FC<IcebreakerModalProps> = ({
             {text.length}/400
           </div>
         </div>
+
+        {localError && (
+          <div
+            role="alert"
+            className="p-2.5 rounded-xl bg-[#F05265]/15 border border-[#F05265]/30 text-xs text-[#F05265] flex items-center gap-2"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{localError}</span>
+          </div>
+        )}
 
         <div className="flex items-center justify-end gap-2 pt-1">
           <button

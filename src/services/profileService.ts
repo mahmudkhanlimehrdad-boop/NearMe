@@ -9,6 +9,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
@@ -322,9 +323,13 @@ export async function getUserPhotos(
       return snap.docs.map((d) => d.data() as ProfilePhoto);
     }
 
-    // Non-owners read public photos via list query (allowed by rules)
+    // Non-owners read public photos via rule-enforced query filters
     const publicSnap = await getDocs(
-      query(collection(db, 'profiles', ownerUid, 'photos'), orderBy('sortOrder', 'asc'))
+      query(
+        collection(db, 'profiles', ownerUid, 'photos'),
+        where('visibility', '==', 'public'),
+        where('moderationStatus', 'in', ['approved', 'pending'])
+      )
     );
     const photos = publicSnap.docs
       .map((d) => d.data() as ProfilePhoto)

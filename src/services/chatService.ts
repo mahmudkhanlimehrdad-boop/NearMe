@@ -25,7 +25,8 @@ export interface ConversationWithPeer {
 
 export function subscribeConversations(
   uid: string,
-  onData: (items: Conversation[]) => void
+  onData: (items: Conversation[]) => void,
+  onError?: (err: unknown) => void
 ): Unsubscribe {
   const listA = new Map<string, Conversation>();
   const listB = new Map<string, Conversation>();
@@ -47,7 +48,10 @@ export function subscribeConversations(
       snap.docs.forEach((d) => listA.set(d.id, d.data() as Conversation));
       emit();
     },
-    (err) => handleFirestoreError(err, OperationType.LIST, 'conversations')
+    (err) => {
+      console.error('Conversations(userA) listener error:', err);
+      onError?.(err);
+    }
   );
 
   const unsubB = onSnapshot(
@@ -57,7 +61,10 @@ export function subscribeConversations(
       snap.docs.forEach((d) => listB.set(d.id, d.data() as Conversation));
       emit();
     },
-    (err) => handleFirestoreError(err, OperationType.LIST, 'conversations')
+    (err) => {
+      console.error('Conversations(userB) listener error:', err);
+      onError?.(err);
+    }
   );
 
   return () => {
@@ -68,16 +75,28 @@ export function subscribeConversations(
 
 export function subscribeMessages(
   conversationId: string,
-  onData: (messages: ChatMessage[]) => void
+  onData: (messages: ChatMessage[]) => void,
+  onError?: (err: unknown) => void
 ): Unsubscribe {
-  const path = `conversations/${conversationId}/messages`;
   return onSnapshot(
     query(collection(db, 'conversations', conversationId, 'messages'), orderBy('createdAt', 'asc')),
     (snap) => {
       onData(snap.docs.map((d) => d.data() as ChatMessage));
     },
-    (err) => handleFirestoreError(err, OperationType.LIST, path)
+    (err) => {
+      console.error(`Messages listener error (${conversationId}):`, err);
+      onError?.(err);
+    }
   );
+}
+
+export async function getConversationById(conversationId: string): Promise<Conversation | null> {
+  try {
+    const snap = await getDoc(doc(db, 'conversations', conversationId));
+    return snap.exists() ? (snap.data() as Conversation) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function sendChatMessage(params: {
@@ -134,13 +153,14 @@ export async function sendChatMessage(params: {
     updatedAt: serverTimestamp(),
   });
 
+  const safeSenderName = sanitizeText(senderName || 'NearMe Member', 60) || 'NearMe Member';
   const notifId = `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   batch.set(doc(db, 'notifications', notifId), {
     notificationId: notifId,
     recipientUid,
     actorUid: senderUid,
     type: 'message',
-    title: senderName,
+    title: safeSenderName,
     body: (cleanText || 'Sent an image').slice(0, 120),
     read: false,
     link: `/messages/${conversation.conversationId}`,

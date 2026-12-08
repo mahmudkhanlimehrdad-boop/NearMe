@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  AlertCircle,
   CheckCircle2,
   Compass,
   LayoutGrid,
@@ -11,6 +12,7 @@ import {
   RotateCcw,
   Shield,
   User,
+  X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { NearbyCandidate, UserProfile } from '../../types/nearme';
@@ -31,6 +33,7 @@ import {
   recordInteraction,
   sendFriendRequest,
   toggleSaveProfile,
+  undoLike,
   type RelationshipSnapshot,
 } from '../../services/matchService';
 import {
@@ -62,6 +65,7 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
   const [icebreakerTarget, setIcebreakerTarget] = useState<UserProfile | null>(null);
   const [sendingIcebreaker, setSendingIcebreaker] = useState(false);
   const [feedbackToast, setFeedbackToast] = useState('');
+  const [errorToast, setErrorToast] = useState('');
 
   useEffect(() => {
     setMode(initialMode);
@@ -75,11 +79,24 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
   }, [preferences]);
 
   const showToast = useCallback((msg: string) => {
+    setErrorToast('');
     setFeedbackToast(msg);
     window.setTimeout(() => {
       setFeedbackToast((curr) => (curr === msg ? '' : curr));
     }, 3500);
   }, []);
+
+  const showError = useCallback(
+    (msg?: string) => {
+      const resolved = msg || t('errors.actionFailed');
+      setFeedbackToast('');
+      setErrorToast(resolved);
+      window.setTimeout(() => {
+        setErrorToast((curr) => (curr === resolved ? '' : curr));
+      }, 4500);
+    },
+    [t]
+  );
 
   const refreshRelationships = useCallback(async () => {
     if (!profile) return;
@@ -104,11 +121,13 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
         ]);
         setCandidates(res);
         setRelationships(relSnap);
+      } catch {
+        showError();
       } finally {
         setLoading(false);
       }
     },
-    [profile, preferences]
+    [profile, preferences, showError]
   );
 
   const requestAndEnableNearby = useCallback(
@@ -161,17 +180,25 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
 
   const handlePauseNearby = async () => {
     if (!profile) return;
-    await disableNearbyLocation(profile.uid);
-    setNearbyEnabled(false);
-    setCandidates([]);
-    await refreshUserData();
+    try {
+      await disableNearbyLocation(profile.uid);
+      setNearbyEnabled(false);
+      setCandidates([]);
+      await refreshUserData();
+    } catch {
+      showError();
+    }
   };
 
   const handleRadiusChange = async (newRadius: number) => {
     setRadiusKm(newRadius);
     if (profile && coords && nearbyEnabled) {
-      await updateNearbyLocation(profile.uid, coords.lat, coords.lng, newRadius);
-      await runNearbySearch(coords.lat, coords.lng, newRadius);
+      try {
+        await updateNearbyLocation(profile.uid, coords.lat, coords.lng, newRadius);
+        await runNearbySearch(coords.lat, coords.lng, newRadius);
+      } catch {
+        showError();
+      }
     }
   };
 
@@ -215,14 +242,30 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
           peerName: candidate.profile.displayName,
           peerPhoto: candidate.profile.mainPhotoUrl,
         });
+      } else if (type === 'like') {
+        showToast(t('card.likeSentToast', { name: candidate.profile.displayName }));
+      } else if (type === 'superlike') {
+        showToast(t('card.superlikeSentToast', { name: candidate.profile.displayName }));
       }
+    } catch {
+      showError();
     } finally {
       setActingUid(null);
     }
   };
 
-  const handleFriendRequest = async (target: UserProfile, introMessage?: string) => {
-    if (!profile) return;
+  const handleUndoPass = () => {
+    if (!lastPassed || !profile) return;
+    const restored = lastPassed;
+    setCandidates((prev) =>
+      prev.some((c) => c.profile.uid === restored.profile.uid) ? prev : [restored, ...prev]
+    );
+    setLastPassed(null);
+    void undoLike(profile.uid, restored.profile.uid).catch(() => {});
+  };
+
+  const handleFriendRequest = async (target: UserProfile, introMessage?: string): Promise<boolean> => {
+    if (!profile) return false;
     setActingUid(target.uid);
     try {
       const res = await sendFriendRequest({
@@ -250,6 +293,10 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
             : t('card.friendRequestSentToast', { name: target.displayName })
         );
       }
+      return true;
+    } catch {
+      showError(introMessage ? t('errors.messageFailed') : t('errors.actionFailed'));
+      return false;
     } finally {
       setActingUid(null);
     }
@@ -270,6 +317,8 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
         peerName: target.displayName,
         peerPhoto: target.mainPhotoUrl,
       });
+    } catch {
+      showError();
     } finally {
       setActingUid(null);
     }
@@ -282,6 +331,8 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
       await cancelFriendRequest(profile.uid, target.uid);
       await refreshRelationships();
       showToast(t('card.requestCanceledToast'));
+    } catch {
+      showError();
     } finally {
       setActingUid(null);
     }
@@ -289,16 +340,20 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
 
   const handleToggleSave = async (target: UserProfile) => {
     if (!profile) return;
-    const saved = await toggleSaveProfile(profile.uid, target.uid);
-    setRelationships((prev) =>
-      prev
-        ? {
-            ...prev,
-            savedUids: { ...prev.savedUids, [target.uid]: saved },
-          }
-        : prev
-    );
-    showToast(saved ? t('card.savedToast') : t('card.unsavedToast'));
+    try {
+      const saved = await toggleSaveProfile(profile.uid, target.uid);
+      setRelationships((prev) =>
+        prev
+          ? {
+              ...prev,
+              savedUids: { ...prev.savedUids, [target.uid]: saved },
+            }
+          : prev
+      );
+      showToast(saved ? t('card.savedToast') : t('card.unsavedToast'));
+    } catch {
+      showError();
+    }
   };
 
   const expansionSuggestions = getNextRadiusSuggestions(radiusKm);
@@ -412,32 +467,53 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
           />
         </div>
 
-        {(feedbackToast || lastPassed) && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#171C28] border border-white/10 px-4 py-3 text-xs text-white">
-            <span className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-[#35C98A] shrink-0" />
-              <span>
-                {feedbackToast ||
-                  t('discover.passedNotice', { name: lastPassed?.profile.displayName })}
+        {(errorToast || feedbackToast || lastPassed) && (
+          <div className="fixed bottom-20 md:bottom-6 inset-x-4 z-40 max-w-md mx-auto pointer-events-none">
+            <div
+              role={errorToast ? 'alert' : 'status'}
+              className={`pointer-events-auto flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs text-white shadow-2xl border backdrop-blur-md ${
+                errorToast
+                  ? 'bg-[#2C151B]/95 border-[#F05265]/40'
+                  : 'bg-[#171C28]/95 border-white/15'
+              }`}
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                {errorToast ? (
+                  <AlertCircle className="w-4 h-4 text-[#F05265] shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-[#35C98A] shrink-0" />
+                )}
+                <span className="break-words">
+                  {errorToast ||
+                    feedbackToast ||
+                    t('discover.passedNotice', { name: lastPassed?.profile.displayName })}
+                </span>
               </span>
-            </span>
-            {lastPassed && (
-              <button
-                type="button"
-                onClick={() => {
-                  setCandidates((prev) =>
-                    prev.some((c) => c.profile.uid === lastPassed.profile.uid)
-                      ? prev
-                      : [lastPassed, ...prev]
-                  );
-                  setLastPassed(null);
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 font-semibold"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>{t('discover.undoPass')}</span>
-              </button>
-            )}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {!errorToast && lastPassed && (
+                  <button
+                    type="button"
+                    onClick={handleUndoPass}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 font-semibold"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{t('discover.undoPass')}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErrorToast('');
+                    setFeedbackToast('');
+                    setLastPassed(null);
+                  }}
+                  aria-label={t('common.close')}
+                  className="p-1 rounded-lg text-white/70 hover:text-white"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -658,7 +734,8 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
             onSend={async (msg) => {
               setSendingIcebreaker(true);
               try {
-                await handleFriendRequest(icebreakerTarget, msg);
+                const ok = await handleFriendRequest(icebreakerTarget, msg);
+                if (!ok) throw new Error('send_failed');
                 setIcebreakerTarget(null);
               } finally {
                 setSendingIcebreaker(false);

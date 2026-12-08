@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  AlertCircle,
   BadgeCheck,
   Ban,
   Bookmark,
   Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -21,6 +23,7 @@ import {
   User,
   UserCheck,
   UserPlus,
+  X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type {
@@ -77,6 +80,7 @@ export const UserProfileViewPage: React.FC = () => {
   const [acting, setActing] = useState(false);
   const [icebreakerOpen, setIcebreakerOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('Fake or misleading profile');
   const [reportDetails, setReportDetails] = useState('');
@@ -118,10 +122,20 @@ export const UserProfileViewPage: React.FC = () => {
   }, [uid, firebaseUser]);
 
   const showToast = (msg: string) => {
+    setErrorMsg('');
     setToastMsg(msg);
     window.setTimeout(() => {
       setToastMsg((curr) => (curr === msg ? '' : curr));
     }, 3500);
+  };
+
+  const showError = (msg?: string) => {
+    const resolved = msg || t('errors.actionFailed');
+    setToastMsg('');
+    setErrorMsg(resolved);
+    window.setTimeout(() => {
+      setErrorMsg((curr) => (curr === resolved ? '' : curr));
+    }, 4500);
   };
 
   const handleLike = async (type: 'like' | 'superlike') => {
@@ -144,14 +158,22 @@ export const UserProfileViewPage: React.FC = () => {
         });
         const updatedContacts = await getAuthorizedProfileContacts(targetProfile.uid, myProfile.uid);
         setAuthorizedContacts(updatedContacts.contacts);
+      } else {
+        showToast(
+          type === 'superlike'
+            ? t('card.superlikeSentToast', { name: targetProfile.displayName })
+            : t('card.likeSentToast', { name: targetProfile.displayName })
+        );
       }
+    } catch {
+      showError();
     } finally {
       setActing(false);
     }
   };
 
-  const handleFriendRequest = async (introMessage?: string) => {
-    if (!myProfile || !targetProfile) return;
+  const handleFriendRequest = async (introMessage?: string): Promise<boolean> => {
+    if (!myProfile || !targetProfile) return false;
     setActing(true);
     try {
       const res = await sendFriendRequest({
@@ -182,6 +204,10 @@ export const UserProfileViewPage: React.FC = () => {
             : t('card.friendRequestSentToast', { name: targetProfile.displayName })
         );
       }
+      return true;
+    } catch {
+      showError(introMessage ? t('errors.messageFailed') : t('errors.actionFailed'));
+      return false;
     } finally {
       setActing(false);
     }
@@ -205,6 +231,8 @@ export const UserProfileViewPage: React.FC = () => {
         peerName: targetProfile.displayName,
         peerPhoto: targetProfile.mainPhotoUrl,
       });
+    } catch {
+      showError();
     } finally {
       setActing(false);
     }
@@ -217,6 +245,8 @@ export const UserProfileViewPage: React.FC = () => {
       await cancelFriendRequest(myProfile.uid, targetProfile.uid);
       await loadRelationship();
       showToast(t('card.requestCanceledToast'));
+    } catch {
+      showError();
     } finally {
       setActing(false);
     }
@@ -224,41 +254,53 @@ export const UserProfileViewPage: React.FC = () => {
 
   const handleToggleSave = async () => {
     if (!myProfile || !targetProfile) return;
-    const saved = await toggleSaveProfile(myProfile.uid, targetProfile.uid);
-    setPeerRel((prev) => ({ ...prev, saved }));
-    showToast(saved ? t('card.savedToast') : t('card.unsavedToast'));
+    try {
+      const saved = await toggleSaveProfile(myProfile.uid, targetProfile.uid);
+      setPeerRel((prev) => ({ ...prev, saved }));
+      showToast(saved ? t('card.savedToast') : t('card.unsavedToast'));
+    } catch {
+      showError();
+    }
   };
 
   const handleBlockToggle = async () => {
     if (!firebaseUser || !targetProfile) return;
-    if (blocked) {
-      await unblockUser(firebaseUser.uid, targetProfile.uid);
-      setBlocked(false);
-      const updated = await getAuthorizedProfileContacts(targetProfile.uid, firebaseUser.uid);
-      setAuthorizedContacts(updated.contacts);
-    } else {
-      await blockUser(firebaseUser.uid, targetProfile.uid);
-      setBlocked(true);
-      setIsMutualMatch(false);
-      setAuthorizedContacts({});
+    try {
+      if (blocked) {
+        await unblockUser(firebaseUser.uid, targetProfile.uid);
+        setBlocked(false);
+        const updated = await getAuthorizedProfileContacts(targetProfile.uid, firebaseUser.uid);
+        setAuthorizedContacts(updated.contacts);
+      } else {
+        await blockUser(firebaseUser.uid, targetProfile.uid);
+        setBlocked(true);
+        setIsMutualMatch(false);
+        setAuthorizedContacts({});
+      }
+    } catch {
+      showError();
     }
   };
 
   const handleReport = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!firebaseUser || !targetProfile) return;
-    await submitReport({
-      reporterUid: firebaseUser.uid,
-      targetUid: targetProfile.uid,
-      targetType: 'profile',
-      reason: reportReason,
-      details: reportDetails,
-    });
-    setReportSent(true);
-    setTimeout(() => {
-      setReportOpen(false);
-      setReportSent(false);
-    }, 1000);
+    try {
+      await submitReport({
+        reporterUid: firebaseUser.uid,
+        targetUid: targetProfile.uid,
+        targetType: 'profile',
+        reason: reportReason,
+        details: reportDetails,
+      });
+      setReportSent(true);
+      setTimeout(() => {
+        setReportOpen(false);
+        setReportSent(false);
+      }, 1000);
+    } catch {
+      showError();
+    }
   };
 
   if (loading) {
@@ -308,9 +350,36 @@ export const UserProfileViewPage: React.FC = () => {
   return (
     <AppShell>
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        {toastMsg && (
-          <div className="rounded-2xl bg-[#171C28] border border-white/10 px-4 py-3 text-xs text-white">
-            {toastMsg}
+        {(errorMsg || toastMsg) && (
+          <div className="fixed bottom-20 md:bottom-6 inset-x-4 z-40 max-w-md mx-auto pointer-events-none">
+            <div
+              role={errorMsg ? 'alert' : 'status'}
+              className={`pointer-events-auto flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs text-white shadow-2xl border backdrop-blur-md ${
+                errorMsg
+                  ? 'bg-[#2C151B]/95 border-[#F05265]/40'
+                  : 'bg-[#171C28]/95 border-white/15'
+              }`}
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                {errorMsg ? (
+                  <AlertCircle className="w-4 h-4 text-[#F05265] shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-[#35C98A] shrink-0" />
+                )}
+                <span className="break-words">{errorMsg || toastMsg}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setErrorMsg('');
+                  setToastMsg('');
+                }}
+                aria-label={t('common.close')}
+                className="p-1 rounded-lg text-white/70 hover:text-white shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         )}
 
@@ -625,7 +694,8 @@ export const UserProfileViewPage: React.FC = () => {
             sending={acting}
             onClose={() => setIcebreakerOpen(false)}
             onSend={async (msg) => {
-              await handleFriendRequest(msg);
+              const ok = await handleFriendRequest(msg);
+              if (!ok) throw new Error('send_failed');
               setIcebreakerOpen(false);
             }}
           />

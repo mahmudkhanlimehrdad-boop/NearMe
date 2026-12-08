@@ -175,6 +175,9 @@ export const tr = {
     deleteConversation: 'Sohbeti Sil',
     unmatch: 'Eşleşmeyi Kaldır',
     friendIntroBadge: 'Arkadaşlık İsteği Mesajı',
+    incomingRequestsTitle: 'Gelen Mesaj ve Arkadaşlık İstekleri',
+    acceptAndChat: 'Kabul Et ve Sohbet Et',
+    pendingRequestHint: 'Canlı sohbete başlamak için bu isteği kabul edin',
   },
   card: {
     matchedBadge: 'Arkadaş / Eşleşme',
@@ -205,6 +208,8 @@ export const tr = {
     requestCanceledToast: 'Arkadaşlık isteği iptal edildi.',
     savedToast: 'Profil kaydedilenlere eklendi.',
     unsavedToast: 'Kaydedilenlerden kaldırıldı.',
+    likeSentToast: '{{name}} kişisine beğeni gönderildi.',
+    superlikeSentToast: '{{name}} kişisine Süper Beğeni gönderildi!',
   },
   profile: {
     myProfile: 'Profilim',
@@ -486,5 +491,7 @@ export const tr = {
     invalidImageType: 'Yalnızca JPEG, PNG ve WebP görseller desteklenir.',
     imageTooLarge: 'Görsel 8 MB sınırını aşıyor.',
     generic: 'Bir hata oluştu. Lütfen tekrar deneyin.',
+    actionFailed: 'İşlem tamamlanamadı. Lütfen tekrar deneyin.',
+    messageFailed: 'Mesaj gönderilemedi. Bağlantınızı kontrol edip tekrar deneyin.',
   },
 } as const;

@@ -31,6 +31,26 @@ service cloud.firestore {
       return id is string && id.size() >= 3 && id.size() <= 260 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isParticipantInPairId(id) {
+      let prefix = request.auth.uid + '_';
+      let suffix = '_' + request.auth.uid;
+      return isSignedIn()
+        && isValidPairId(id)
+        && id.size() > prefix.size()
+        && (
+          id[0 : prefix.size()] == prefix
+          || id[id.size() - suffix.size() : id.size()] == suffix
+        );
+    }
+
+    function isPrefixOwnerId(id) {
+      let prefix = request.auth.uid + '_';
+      return isSignedIn()
+        && isValidPairId(id)
+        && id.size() > prefix.size()
+        && id[0 : prefix.size()] == prefix;
+    }
+
     function isAdminByEmail() {
       return isSignedIn()
         && request.auth.token.email == 'mahmudkhanlimehrdad@gmail.com'
@@ -447,6 +467,7 @@ service cloud.firestore {
       allow get: if isValidId(uid) && isSignedIn() && (
         isOwner(uid)
         || isAdmin()
+        || resource == null
         || (existing().accountStatus == 'active' && existing().profileVisibility == 'public' && !isBlockedEitherWay(uid))
       );
       allow list: if isSignedIn() && (
@@ -487,15 +508,20 @@ service cloud.firestore {
         allow get: if isValidId(uid) && isValidId(photoId) && isSignedIn() && (
           isOwner(uid)
           || isAdmin()
-          || (!isBlockedEitherWay(uid) && existing().moderationStatus != 'rejected' && (
-            existing().visibility == 'public'
-            || (existing().visibility == 'matches' && isMatchedWith(uid))
+          || (!isBlockedEitherWay(uid) && (
+            resource == null
+            || (
+              existing().moderationStatus != 'rejected' && (
+                existing().visibility == 'public'
+                || (existing().visibility == 'matches' && isMatchedWith(uid))
+              )
+            )
           ))
         );
         allow list: if isSignedIn() && (
           isOwner(uid)
           || isAdminByEmail()
-          || (resource.data.moderationStatus != 'rejected' && resource.data.visibility == 'public')
+          || (resource.data.visibility == 'public' && resource.data.moderationStatus in ['approved', 'pending'])
         );
         allow create: if isValidId(uid) && isValidId(photoId)
           && isOwner(uid)
@@ -582,6 +608,7 @@ service cloud.firestore {
     match /user_locations/{uid} {
       allow get: if isValidId(uid) && isSignedIn() && (
         isOwner(uid)
+        || resource == null
         || (existing().nearbyEnabled == true && existing().expiresAt > request.time && !isBlockedEitherWay(uid))
       );
       allow list: if isSignedIn() && (
@@ -598,8 +625,8 @@ service cloud.firestore {
     // Likes & Passes
     match /likes/{likeId} {
       allow get: if isValidPairId(likeId) && isSignedIn() && (
-        existing().fromUid == request.auth.uid
-        || existing().toUid == request.auth.uid
+        (resource == null && isParticipantInPairId(likeId))
+        || (resource != null && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid))
         || isAdmin()
       );
       allow list: if isSignedIn() && (
@@ -628,8 +655,8 @@ service cloud.firestore {
     // Friend Requests (sender creates pending, recipient accepts/declines)
     match /friend_requests/{requestId} {
       allow get: if isValidPairId(requestId) && isSignedIn() && (
-        existing().fromUid == request.auth.uid
-        || existing().toUid == request.auth.uid
+        (resource == null && isParticipantInPairId(requestId))
+        || (resource != null && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid))
         || isAdmin()
       );
       allow list: if isSignedIn() && (
@@ -676,7 +703,9 @@ service cloud.firestore {
     // Saved / Bookmarked Profiles (owner-only)
     match /saved_profiles/{saveId} {
       allow get: if isValidPairId(saveId) && isSignedIn() && (
-        existing().ownerUid == request.auth.uid || isAdmin()
+        (resource == null && isPrefixOwnerId(saveId))
+        || (resource != null && existing().ownerUid == request.auth.uid)
+        || isAdmin()
       );
       allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if isValidPairId(saveId)
@@ -693,8 +722,8 @@ service cloud.firestore {
     // Mutual Matches (requires mutual like/superlike OR accepted friend request)
     match /matches/{matchId} {
       allow get: if isValidPairId(matchId) && isSignedIn() && (
-        existing().userA == request.auth.uid
-        || existing().userB == request.auth.uid
+        (resource == null && isParticipantInPairId(matchId))
+        || (resource != null && (existing().userA == request.auth.uid || existing().userB == request.auth.uid))
         || isAdmin()
       );
       allow list: if isSignedIn() && (
@@ -733,7 +762,9 @@ service cloud.firestore {
     // Conversations & Messages
     match /conversations/{conversationId} {
       allow get: if isValidPairId(conversationId) && isSignedIn() && (
-        existing().userA == request.auth.uid || existing().userB == request.auth.uid || isAdmin()
+        (resource == null && isParticipantInPairId(conversationId))
+        || (resource != null && (existing().userA == request.auth.uid || existing().userB == request.auth.uid))
+        || isAdmin()
       );
       allow list: if isSignedIn() && (
         resource.data.userA == request.auth.uid || resource.data.userB == request.auth.uid
@@ -765,10 +796,19 @@ service cloud.firestore {
 
       match /messages/{messageId} {
         allow get: if isValidPairId(conversationId) && isValidId(messageId) && isSignedIn() && (
-          existing().senderUid == request.auth.uid || existing().recipientUid == request.auth.uid || isAdmin()
+          (resource == null && isParticipantInPairId(conversationId))
+          || (resource != null && (existing().senderUid == request.auth.uid || existing().recipientUid == request.auth.uid))
+          || isAdmin()
         );
-        allow list: if isSignedIn() && (
-          resource.data.senderUid == request.auth.uid || resource.data.recipientUid == request.auth.uid
+        allow list: if isValidPairId(conversationId) && isSignedIn() && (
+          isAdminByEmail()
+          || (
+            exists(/databases/$(database)/documents/conversations/$(conversationId))
+            && (
+              get(/databases/$(database)/documents/conversations/$(conversationId)).data.userA == request.auth.uid
+              || get(/databases/$(database)/documents/conversations/$(conversationId)).data.userB == request.auth.uid
+            )
+          )
         );
         allow create: if isValidPairId(conversationId) && isValidId(messageId)
           && isSignedIn()
@@ -795,7 +835,9 @@ service cloud.firestore {
 
     // Notifications
     match /notifications/{notificationId} {
-      allow get: if isValidId(notificationId) && isSignedIn() && (existing().recipientUid == request.auth.uid || isAdmin());
+      allow get: if isValidId(notificationId) && isSignedIn() && (
+        (resource != null && existing().recipientUid == request.auth.uid) || isAdmin()
+      );
       allow list: if isSignedIn() && resource.data.recipientUid == request.auth.uid;
       allow create: if isValidId(notificationId)
         && isSignedIn()
@@ -820,14 +862,14 @@ service cloud.firestore {
     }
 
     match /payments/{paymentId} {
-      allow get: if isValidId(paymentId) && isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow get: if isValidId(paymentId) && isSignedIn() && ((resource != null && existing().uid == request.auth.uid) || isAdmin());
       allow list: if isSignedIn() && (isAdminByEmail() || resource.data.uid == request.auth.uid);
       allow create, update, delete: if isValidId(paymentId) && isAdmin();
     }
 
     // Moderation Reports
     match /reports/{reportId} {
-      allow get: if isValidId(reportId) && isSignedIn() && (existing().reporterUid == request.auth.uid || isAdmin());
+      allow get: if isValidId(reportId) && isSignedIn() && ((resource != null && existing().reporterUid == request.auth.uid) || isAdmin());
       allow list: if isAdminByEmail();
       allow create: if isValidId(reportId)
         && isSignedIn()
@@ -851,7 +893,9 @@ service cloud.firestore {
     // Blocked Users
     match /blocked_users/{blockId} {
       allow get: if isValidPairId(blockId) && isSignedIn() && (
-        existing().blockerUid == request.auth.uid || existing().blockedUid == request.auth.uid || isAdmin()
+        (resource == null && isParticipantInPairId(blockId))
+        || (resource != null && (existing().blockerUid == request.auth.uid || existing().blockedUid == request.auth.uid))
+        || isAdmin()
       );
       allow list: if isSignedIn() && resource.data.blockerUid == request.auth.uid;
       allow create: if isValidPairId(blockId)

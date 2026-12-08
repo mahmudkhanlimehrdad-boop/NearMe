@@ -179,6 +179,9 @@ export const en = {
     deleteConversation: 'Delete Conversation',
     unmatch: 'Remove Match',
     friendIntroBadge: 'Friend Request Intro',
+    incomingRequestsTitle: 'Incoming Message & Friend Requests',
+    acceptAndChat: 'Accept & Chat',
+    pendingRequestHint: 'Accept this request to start live chatting',
   },
   card: {
     matchedBadge: 'Friend / Match',
@@ -209,6 +212,8 @@ export const en = {
     requestCanceledToast: 'Friend request canceled.',
     savedToast: 'Profile saved to bookmarks.',
     unsavedToast: 'Removed from bookmarks.',
+    likeSentToast: 'Liked {{name}}.',
+    superlikeSentToast: 'Sent a Super Like to {{name}}!',
   },
   profile: {
     myProfile: 'My Profile',
@@ -490,6 +495,8 @@ export const en = {
     invalidImageType: 'Only JPEG, PNG, and WebP images are supported.',
     imageTooLarge: 'Image exceeds the 8 MB upload limit.',
     generic: 'Something went wrong. Please try again.',
+    actionFailed: 'Could not complete that action. Please try again.',
+    messageFailed: 'Could not send message. Please check your connection and try again.',
   },
   gmail: {
     title: 'Gmail Inbox',

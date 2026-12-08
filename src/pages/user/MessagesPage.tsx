@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  AlertCircle,
   ArrowLeft,
   Ban,
   Check,
@@ -12,15 +13,24 @@ import {
   Smile,
   Trash2,
   User,
+  UserCheck,
   UserMinus,
+  UserPlus,
+  X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { ChatMessage, Conversation, UserProfile } from '../../types/nearme';
+import type {
+  ChatMessage,
+  Conversation,
+  FriendRequestRecord,
+  UserProfile,
+} from '../../types/nearme';
 import { useApp } from '../../contexts/AppContext';
 import { AppShell } from '../../components/AppShell';
 import {
   deleteConversation,
   fetchConversationPeer,
+  getConversationById,
   markConversationRead,
   sendChatMessage,
   setTypingStatus,
@@ -28,7 +38,10 @@ import {
   subscribeMessages,
 } from '../../services/chatService';
 import {
+  acceptFriendRequest,
   blockUser,
+  declineFriendRequest,
+  getIncomingFriendRequestsWithProfiles,
   getPairFriendIntroNote,
   submitReport,
   unmatchUser,
@@ -43,6 +56,11 @@ export const MessagesPage: React.FC = () => {
   const { firebaseUser, profile } = useApp();
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [directConv, setDirectConv] = useState<Conversation | null>(null);
+  const [incomingReqs, setIncomingReqs] = useState<
+    Array<{ request: FriendRequestRecord; profile: UserProfile }>
+  >([]);
+  const [actingReqUid, setActingReqUid] = useState<string | null>(null);
   const [peers, setPeers] = useState<Record<string, UserProfile | null>>({});
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
@@ -52,6 +70,7 @@ export const MessagesPage: React.FC = () => {
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('Inappropriate behavior');
   const [introNote, setIntroNote] = useState<{ senderUid: string; text: string } | null>(null);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const typingTimeoutRef = useRef<number | null>(null);
@@ -69,21 +88,48 @@ export const MessagesPage: React.FC = () => {
 
   useEffect(() => {
     if (!firebaseUser) return;
-    const unsub = subscribeConversations(firebaseUser.uid, (list) => {
-      setConversations(list);
-      list.forEach((conv) => {
-        if (!peers[conv.conversationId]) {
-          void fetchConversationPeer(conv, firebaseUser.uid).then((p) => {
-            setPeers((prev) => ({ ...prev, [conv.conversationId]: p }));
-          });
-        }
-      });
-    });
+    const unsub = subscribeConversations(
+      firebaseUser.uid,
+      (list) => {
+        setConversations(list);
+        list.forEach((conv) => {
+          if (!peers[conv.conversationId]) {
+            void fetchConversationPeer(conv, firebaseUser.uid).then((p) => {
+              setPeers((prev) => ({ ...prev, [conv.conversationId]: p }));
+            });
+          }
+        });
+      },
+      () => setErrorMsg(t('errors.actionFailed'))
+    );
+    void getIncomingFriendRequestsWithProfiles(firebaseUser.uid)
+      .then(setIncomingReqs)
+      .catch(() => {});
     return () => unsub();
   }, [firebaseUser]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const activeConv = conversations.find((c) => c.conversationId === conversationId) || null;
+  const matchedConv = conversations.find((c) => c.conversationId === conversationId) || null;
+  const activeConv =
+    matchedConv || (directConv?.conversationId === conversationId ? directConv : null);
   const activePeer = activeConv ? peers[activeConv.conversationId] : null;
+
+  useEffect(() => {
+    if (!conversationId || !firebaseUser || matchedConv) {
+      if (matchedConv) setDirectConv(null);
+      return;
+    }
+    let active = true;
+    void getConversationById(conversationId).then((fetched) => {
+      if (!active || !fetched) return;
+      setDirectConv(fetched);
+      void fetchConversationPeer(fetched, firebaseUser.uid).then((p) => {
+        if (active) setPeers((prev) => ({ ...prev, [fetched.conversationId]: p }));
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [conversationId, firebaseUser, matchedConv]);
 
   useEffect(() => {
     if (!activeConv || !firebaseUser) {
@@ -93,10 +139,14 @@ export const MessagesPage: React.FC = () => {
     }
     const peerUid = activeConv.userA === firebaseUser.uid ? activeConv.userB : activeConv.userA;
     void getPairFriendIntroNote(firebaseUser.uid, peerUid).then(setIntroNote);
-    const unsub = subscribeMessages(activeConv.conversationId, (msgs) => {
-      setMessages(msgs);
-      void markConversationRead(activeConv, firebaseUser.uid, msgs);
-    });
+    const unsub = subscribeMessages(
+      activeConv.conversationId,
+      (msgs) => {
+        setMessages(msgs);
+        void markConversationRead(activeConv, firebaseUser.uid, msgs);
+      },
+      () => setErrorMsg(t('errors.actionFailed'))
+    );
     return () => unsub();
   }, [activeConv?.conversationId, firebaseUser?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -120,7 +170,7 @@ export const MessagesPage: React.FC = () => {
     e.preventDefault();
     if (!activeConv || !firebaseUser || !profile || !text.trim()) return;
     const msgText = text;
-    setText('');
+    setErrorMsg('');
     setShowEmojis(false);
     setSending(true);
     try {
@@ -130,6 +180,9 @@ export const MessagesPage: React.FC = () => {
         senderName: profile.displayName,
         text: msgText,
       });
+      setText('');
+    } catch {
+      setErrorMsg(t('errors.messageFailed'));
     } finally {
       setSending(false);
     }
@@ -138,6 +191,7 @@ export const MessagesPage: React.FC = () => {
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !activeConv || !firebaseUser || !profile) return;
+    setErrorMsg('');
     setSending(true);
     try {
       await sendChatMessage({
@@ -146,41 +200,97 @@ export const MessagesPage: React.FC = () => {
         senderName: profile.displayName,
         imageFile: file,
       });
+    } catch (err) {
+      const code = err instanceof Error ? err.message : '';
+      if (code === 'errors.invalidImageType' || code === 'errors.imageTooLarge') {
+        setErrorMsg(t(code));
+      } else {
+        setErrorMsg(t('errors.messageFailed'));
+      }
     } finally {
       setSending(false);
       e.target.value = '';
     }
   };
 
+  const handleAcceptIncomingReq = async (peer: UserProfile) => {
+    if (!profile) return;
+    setActingReqUid(peer.uid);
+    setErrorMsg('');
+    try {
+      const res = await acceptFriendRequest({
+        currentUid: profile.uid,
+        currentName: profile.displayName,
+        requesterUid: peer.uid,
+      });
+      setIncomingReqs((prev) => prev.filter((item) => item.profile.uid !== peer.uid));
+      navigate(`/messages/${res.matchId}`);
+    } catch {
+      setErrorMsg(t('errors.actionFailed'));
+    } finally {
+      setActingReqUid(null);
+    }
+  };
+
+  const handleDeclineIncomingReq = async (requesterUid: string) => {
+    if (!firebaseUser) return;
+    setActingReqUid(requesterUid);
+    setErrorMsg('');
+    try {
+      await declineFriendRequest(firebaseUser.uid, requesterUid);
+      setIncomingReqs((prev) => prev.filter((item) => item.profile.uid !== requesterUid));
+    } catch {
+      setErrorMsg(t('errors.actionFailed'));
+    } finally {
+      setActingReqUid(null);
+    }
+  };
+
   const handleUnmatch = async () => {
     if (!activeConv || !firebaseUser || !activePeer) return;
-    await unmatchUser(firebaseUser.uid, activePeer.uid);
-    navigate('/messages');
+    try {
+      await unmatchUser(firebaseUser.uid, activePeer.uid);
+      navigate('/messages');
+    } catch {
+      setErrorMsg(t('errors.actionFailed'));
+    }
   };
 
   const handleBlock = async () => {
     if (!activeConv || !firebaseUser || !activePeer) return;
-    await blockUser(firebaseUser.uid, activePeer.uid);
-    navigate('/messages');
+    try {
+      await blockUser(firebaseUser.uid, activePeer.uid);
+      navigate('/messages');
+    } catch {
+      setErrorMsg(t('errors.actionFailed'));
+    }
   };
 
   const handleDeleteConv = async () => {
     if (!activeConv) return;
-    await deleteConversation(activeConv.conversationId);
-    navigate('/messages');
+    try {
+      await deleteConversation(activeConv.conversationId);
+      navigate('/messages');
+    } catch {
+      setErrorMsg(t('errors.actionFailed'));
+    }
   };
 
   const handleReportSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!firebaseUser || !activePeer) return;
-    await submitReport({
-      reporterUid: firebaseUser.uid,
-      targetUid: activePeer.uid,
-      targetType: 'message',
-      targetId: activeConv?.conversationId,
-      reason: reportReason,
-    });
-    setReportOpen(false);
+    try {
+      await submitReport({
+        reporterUid: firebaseUser.uid,
+        targetUid: activePeer.uid,
+        targetType: 'message',
+        targetId: activeConv?.conversationId,
+        reason: reportReason,
+      });
+      setReportOpen(false);
+    } catch {
+      setErrorMsg(t('errors.actionFailed'));
+    }
   };
 
   const peerIsTyping = activeConv && firebaseUser
@@ -198,6 +308,26 @@ export const MessagesPage: React.FC = () => {
           </div>
         )}
 
+        {errorMsg && (
+          <div
+            role="alert"
+            className="mb-4 p-3 rounded-xl bg-[#F05265]/15 border border-[#F05265]/30 text-xs text-[#F05265] flex items-center justify-between gap-2"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span className="break-words">{errorMsg}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setErrorMsg('')}
+              aria-label={t('common.close')}
+              className="p-1 rounded-lg hover:bg-[#F05265]/20 shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 min-h-[70vh]">
           {/* Conversation List */}
           <aside
@@ -209,7 +339,70 @@ export const MessagesPage: React.FC = () => {
               <h1 className="font-display text-lg font-bold">{t('messages.conversationsTitle')}</h1>
             </div>
             <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
-              {conversations.length === 0 ? (
+              {incomingReqs.length > 0 && (
+                <div className="p-3 bg-[#9B7BFF]/10 space-y-2.5">
+                  <p className="text-[11px] font-bold text-[#9B7BFF] flex items-center gap-1.5 px-1">
+                    <UserPlus className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {t('messages.incomingRequestsTitle')} ({incomingReqs.length})
+                    </span>
+                  </p>
+                  <div className="space-y-2">
+                    {incomingReqs.map(({ request, profile: peer }) => (
+                      <div
+                        key={request.requestId}
+                        className="rounded-2xl bg-white dark:bg-[#202737] border border-[#9B7BFF]/30 p-3 space-y-2.5"
+                      >
+                        <Link to={`/profile/${peer.uid}`} className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-10 h-10 rounded-full bg-[#171C28] overflow-hidden flex items-center justify-center shrink-0">
+                            {peer.mainPhotoUrl ? (
+                              <img
+                                src={peer.mainPhotoUrl}
+                                alt={peer.displayName}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <User className="w-4 h-4 text-[#A7AFBF]" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold truncate">
+                              {peer.displayName}, {peer.age}
+                            </p>
+                            <p className="text-[11px] text-slate-600 dark:text-[#A7AFBF] truncate">
+                              {request.introMessage
+                                ? `“${request.introMessage}”`
+                                : t('messages.pendingRequestHint')}
+                            </p>
+                          </div>
+                        </Link>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={actingReqUid === peer.uid}
+                            onClick={() => handleAcceptIncomingReq(peer)}
+                            className="flex-1 py-2 px-2.5 rounded-xl bg-[#35C98A] text-[#0D1018] text-[11px] font-bold inline-flex items-center justify-center gap-1 disabled:opacity-50"
+                          >
+                            <UserCheck className="w-3.5 h-3.5" />
+                            <span>{t('messages.acceptAndChat')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actingReqUid === peer.uid}
+                            onClick={() => handleDeclineIncomingReq(peer.uid)}
+                            aria-label={t('likes.declineRequest')}
+                            className="p-2 rounded-xl bg-slate-100 dark:bg-[#171C28] text-slate-500 dark:text-[#A7AFBF] hover:text-[#F05265] disabled:opacity-50"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {conversations.length === 0 && incomingReqs.length === 0 ? (
                 <div className="p-8 text-center space-y-2">
                   <MessageCircle className="w-8 h-8 text-[#A7AFBF] mx-auto" />
                   <p className="text-sm font-semibold">{t('messages.emptyConversations')}</p>

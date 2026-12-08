@@ -174,6 +174,9 @@ export const zhTW = {
     deleteConversation: '刪除對話',
     unmatch: '解除配對',
     friendIntroBadge: '好友請求訊息',
+    incomingRequestsTitle: '收到的訊息與好友請求',
+    acceptAndChat: '接受並聊天',
+    pendingRequestHint: '接受此請求即可開始即時聊天',
   },
   card: {
     matchedBadge: '好友 / 已配對',
@@ -204,6 +207,8 @@ export const zhTW = {
     requestCanceledToast: '已取消好友請求。',
     savedToast: '已收藏檔案。',
     unsavedToast: '已移除收藏。',
+    likeSentToast: '已喜歡 {{name}}。',
+    superlikeSentToast: '已向 {{name}} 送出超級喜歡！',
   },
   profile: {
     myProfile: '我的檔案',
@@ -485,5 +490,7 @@ export const zhTW = {
     invalidImageType: '僅支援 JPEG、PNG 與 WebP 圖片。',
     imageTooLarge: '圖片大小超過 8 MB 上限。',
     generic: '發生錯誤，請再試一次。',
+    actionFailed: '無法完成操作，請再試一次。',
+    messageFailed: '訊息傳送失敗，請檢查網路連線後重試。',
   },
 } as const;

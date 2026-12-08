@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  AlertCircle,
   Bookmark,
   Check,
+  CheckCircle2,
   Crown,
   Heart,
   MessageCircle,
@@ -75,10 +77,32 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
   const [actingUid, setActingUid] = useState<string | null>(null);
   const [icebreakerTarget, setIcebreakerTarget] = useState<UserProfile | null>(null);
   const [sendingIcebreaker, setSendingIcebreaker] = useState(false);
+  const [toastMsg, setToastMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
     setTab(resolvedInitialTab);
   }, [resolvedInitialTab]);
+
+  const showToast = useCallback((msg: string) => {
+    setErrorMsg('');
+    setToastMsg(msg);
+    window.setTimeout(() => {
+      setToastMsg((curr) => (curr === msg ? '' : curr));
+    }, 3500);
+  }, []);
+
+  const showError = useCallback(
+    (msg?: string) => {
+      const resolved = msg || t('errors.actionFailed');
+      setToastMsg('');
+      setErrorMsg(resolved);
+      window.setTimeout(() => {
+        setErrorMsg((curr) => (curr === resolved ? '' : curr));
+      }, 4500);
+    },
+    [t]
+  );
 
   const loadData = useCallback(async () => {
     if (!firebaseUser) return;
@@ -98,10 +122,12 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
       setReceived(rList);
       setSent(sList);
       setSavedProfiles(savedList);
+    } catch {
+      showError();
     } finally {
       setLoading(false);
     }
-  }, [firebaseUser]);
+  }, [firebaseUser, showError]);
 
   useEffect(() => {
     void loadData();
@@ -109,8 +135,15 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
 
   const handleUndo = async (toUid: string) => {
     if (!firebaseUser) return;
-    await undoLike(firebaseUser.uid, toUid);
-    setSent((prev) => prev.filter((item) => item.profile.uid !== toUid));
+    setActingUid(toUid);
+    try {
+      await undoLike(firebaseUser.uid, toUid);
+      setSent((prev) => prev.filter((item) => item.profile.uid !== toUid));
+    } catch {
+      showError();
+    } finally {
+      setActingUid(null);
+    }
   };
 
   const handleLikeBack = async (targetProfile: UserProfile) => {
@@ -129,8 +162,12 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
           peerName: targetProfile.displayName,
           peerPhoto: targetProfile.mainPhotoUrl,
         });
+      } else {
+        showToast(t('card.likeSentToast', { name: targetProfile.displayName }));
       }
       await loadData();
+    } catch {
+      showError();
     } finally {
       setActingUid(null);
     }
@@ -155,6 +192,8 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
           peerPhoto: peer.mainPhotoUrl,
         });
       }
+    } catch {
+      showError();
     } finally {
       setActingUid(null);
     }
@@ -166,6 +205,8 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
     try {
       await declineFriendRequest(firebaseUser.uid, requesterUid);
       setIncomingReqs((prev) => prev.filter((item) => item.profile.uid !== requesterUid));
+    } catch {
+      showError();
     } finally {
       setActingUid(null);
     }
@@ -177,6 +218,9 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
     try {
       await cancelFriendRequest(firebaseUser.uid, toUid);
       setOutgoingReqs((prev) => prev.filter((item) => item.profile.uid !== toUid));
+      showToast(t('card.requestCanceledToast'));
+    } catch {
+      showError();
     } finally {
       setActingUid(null);
     }
@@ -184,8 +228,16 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
 
   const handleRemoveSaved = async (targetUid: string) => {
     if (!firebaseUser) return;
-    await toggleSaveProfile(firebaseUser.uid, targetUid);
-    setSavedProfiles((prev) => prev.filter((item) => item.profile.uid !== targetUid));
+    setActingUid(targetUid);
+    try {
+      await toggleSaveProfile(firebaseUser.uid, targetUid);
+      setSavedProfiles((prev) => prev.filter((item) => item.profile.uid !== targetUid));
+      showToast(t('card.unsavedToast'));
+    } catch {
+      showError();
+    } finally {
+      setActingUid(null);
+    }
   };
 
   const isVip = account?.membershipTier === 'vip';
@@ -237,6 +289,39 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
             </button>
           </div>
         </div>
+
+        {(errorMsg || toastMsg) && (
+          <div className="fixed bottom-20 md:bottom-6 inset-x-4 z-40 max-w-md mx-auto pointer-events-none">
+            <div
+              role={errorMsg ? 'alert' : 'status'}
+              className={`pointer-events-auto flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs text-white shadow-2xl border backdrop-blur-md ${
+                errorMsg
+                  ? 'bg-[#2C151B]/95 border-[#F05265]/40'
+                  : 'bg-[#171C28]/95 border-white/15'
+              }`}
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                {errorMsg ? (
+                  <AlertCircle className="w-4 h-4 text-[#F05265] shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-[#35C98A] shrink-0" />
+                )}
+                <span className="break-words">{errorMsg || toastMsg}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setErrorMsg('');
+                  setToastMsg('');
+                }}
+                aria-label={t('common.close')}
+                className="p-1 rounded-lg text-white/70 hover:text-white shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -659,11 +744,17 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
                   toUid: icebreakerTarget.uid,
                   introMessage: msg,
                 });
+                const targetName = icebreakerTarget.displayName;
                 setIcebreakerTarget(null);
                 await loadData();
                 if (res.status === 'matched' && res.matchId) {
                   navigate(`/messages/${res.matchId}`);
+                } else {
+                  showToast(t('card.messageRequestSentToast', { name: targetName }));
                 }
+              } catch (err) {
+                showError(t('errors.messageFailed'));
+                throw err;
               } finally {
                 setSendingIcebreaker(false);
               }

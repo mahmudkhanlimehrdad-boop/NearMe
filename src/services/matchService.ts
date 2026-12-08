@@ -5,7 +5,6 @@ import {
   getDoc,
   getDocs,
   onSnapshot,
-  orderBy,
   query,
   runTransaction,
   serverTimestamp,
@@ -129,6 +128,7 @@ export async function recordInteraction(params: {
   type: 'like' | 'superlike' | 'pass';
 }): Promise<{ matched: boolean; matchId?: string; targetProfile?: UserProfile }> {
   const { fromUid, fromName, toUid, type } = params;
+  const safeFromName = sanitizeText(fromName || 'NearMe Member', 60) || 'NearMe Member';
   const likeId = `${fromUid}_${toUid}`;
   const reverseLikeId = `${toUid}_${fromUid}`;
   const pairId = makePairId(fromUid, toUid);
@@ -200,7 +200,7 @@ export async function recordInteraction(params: {
           actorUid: fromUid,
           type: 'match',
           title: 'New Mutual Match',
-          body: `${sanitizeText(fromName, 60)} matched with you!`,
+          body: `${safeFromName} matched with you!`.slice(0, 300),
           read: false,
           link: `/messages/${pairId}`,
           createdAt: serverTimestamp(),
@@ -217,7 +217,7 @@ export async function recordInteraction(params: {
           actorUid: fromUid,
           type: 'like',
           title: type === 'superlike' ? 'New Super Like' : 'New Like',
-          body: `${sanitizeText(fromName, 60)} liked your profile.`,
+          body: `${safeFromName} liked your profile.`.slice(0, 300),
           read: false,
           link: '/likes',
           createdAt: serverTimestamp(),
@@ -501,6 +501,11 @@ export async function acceptFriendRequest(params: {
           typingA: false,
           typingB: false,
           createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else if (introPreview) {
+        tx.update(convRef, {
+          lastMessagePreview: introPreview,
           updatedAt: serverTimestamp(),
         });
       }
@@ -863,18 +868,22 @@ export function subscribeNotifications(
   uid: string,
   onData: (items: NotificationItem[]) => void
 ): Unsubscribe {
-  const path = 'notifications';
-  const q = query(
-    collection(db, 'notifications'),
-    where('recipientUid', '==', uid),
-    orderBy('createdAt', 'desc')
-  );
+  const q = query(collection(db, 'notifications'), where('recipientUid', '==', uid));
   return onSnapshot(
     q,
     (snap) => {
-      onData(snap.docs.map((d) => d.data() as NotificationItem));
+      const sorted = snap.docs
+        .map((d) => d.data() as NotificationItem)
+        .sort((a, b) => {
+          const ta = (a.createdAt as { toMillis?: () => number })?.toMillis?.() ?? 0;
+          const tb = (b.createdAt as { toMillis?: () => number })?.toMillis?.() ?? 0;
+          return tb - ta;
+        });
+      onData(sorted);
     },
-    (err) => handleFirestoreError(err, OperationType.LIST, path)
+    (err) => {
+      console.error('Notifications listener error:', err);
+    }
   );
 }
 

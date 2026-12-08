@@ -175,6 +175,9 @@ export const ar = {
     deleteConversation: 'حذف المحادثة',
     unmatch: 'إلغاء التطابق',
     friendIntroBadge: 'رسالة طلب الصداقة',
+    incomingRequestsTitle: 'الرسائل وطلبات الصداقة الواردة',
+    acceptAndChat: 'قبول ومحادثة',
+    pendingRequestHint: 'اقبل الطلب لبدء المحادثة المباشرة',
   },
   card: {
     matchedBadge: 'صديق / تطابق',
@@ -205,6 +208,8 @@ export const ar = {
     requestCanceledToast: 'تم إلغاء طلب الصداقة.',
     savedToast: 'تم حفظ الملف في المحفوظات.',
     unsavedToast: 'تمت الإزالة من المحفوظات.',
+    likeSentToast: 'تم إرسال الإعجاب إلى {{name}}.',
+    superlikeSentToast: 'تم إرسال إعجاب فائق إلى {{name}}!',
   },
   profile: {
     myProfile: 'ملفي الشخصي',
@@ -486,5 +491,7 @@ export const ar = {
     invalidImageType: 'يُدعم فقط JPEG وPNG وWebP.',
     imageTooLarge: 'حجم الصورة يتجاوز الحد الأقصى 8 ميجابايت.',
     generic: 'حدث خطأ. يرجى المحاولة مرة أخرى.',
+    actionFailed: 'تعذّر إتمام الإجراء. يرجى المحاولة مرة أخرى.',
+    messageFailed: 'تعذّر إرسال الرسالة. تحقق من اتصالك وحاول مجدداً.',
   },
 } as const;

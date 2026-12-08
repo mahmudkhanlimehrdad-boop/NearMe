@@ -179,6 +179,9 @@ export const fa = {
     deleteConversation: 'حذف گفتگو',
     unmatch: 'لغو تطابق',
     friendIntroBadge: 'پیام درخواست دوستی',
+    incomingRequestsTitle: 'پیام‌ها و درخواست‌های جدید',
+    acceptAndChat: 'پذیرش و گفتگو',
+    pendingRequestHint: 'برای شروع گفتگو این درخواست را بپذیرید',
   },
   card: {
     matchedBadge: 'دوست / تطابق',
@@ -209,6 +212,8 @@ export const fa = {
     requestCanceledToast: 'درخواست دوستی لغو شد.',
     savedToast: 'پروفایل در نشان‌شده‌ها ذخیره شد.',
     unsavedToast: 'از نشان‌شده‌ها حذف شد.',
+    likeSentToast: 'پسند برای {{name}} ارسال شد.',
+    superlikeSentToast: 'پسند ویژه برای {{name}} ارسال شد.',
   },
   profile: {
     myProfile: 'پروفایل من',
@@ -490,6 +495,8 @@ export const fa = {
     invalidImageType: 'فقط فرمت‌های JPEG، PNG و WebP پشتیبانی می‌شوند.',
     imageTooLarge: 'حجم تصویر نباید بیشتر از ۸ مگابایت باشد.',
     generic: 'خطایی رخ داد. لطفاً دوباره تلاش کنید.',
+    actionFailed: 'انجام عملیات با خطا مواجه شد. لطفاً دوباره تلاش کنید.',
+    messageFailed: 'ارسال پیام انجام نشد. اتصال اینترنت را بررسی کرده و دوباره تلاش کنید.',
   },
   gmail: {
     title: 'صندوق جیمیل',

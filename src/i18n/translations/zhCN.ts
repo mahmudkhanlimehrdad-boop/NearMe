@@ -174,6 +174,9 @@ export const zhCN = {
     deleteConversation: '删除会话',
     unmatch: '解除配对',
     friendIntroBadge: '好友请求留言',
+    incomingRequestsTitle: '收到的消息与好友请求',
+    acceptAndChat: '接受并聊天',
+    pendingRequestHint: '接受此请求即可开始实时聊天',
   },
   card: {
     matchedBadge: '好友 / 已配对',
@@ -204,6 +207,8 @@ export const zhCN = {
     requestCanceledToast: '已取消好友请求。',
     savedToast: '已收藏到列表。',
     unsavedToast: '已从收藏中移除。',
+    likeSentToast: '已喜欢 {{name}}。',
+    superlikeSentToast: '已向 {{name}} 发送超级喜欢！',
   },
   profile: {
     myProfile: '我的资料',
@@ -485,5 +490,7 @@ export const zhCN = {
     invalidImageType: '仅支持 JPEG、PNG 和 WebP 图片。',
     imageTooLarge: '图片大小不能超过 8 MB。',
     generic: '操作失败，请重试。',
+    actionFailed: '无法完成该操作，请重试。',
+    messageFailed: '发送消息失败，请检查网络连接后重试。',
   },
 } as const;
