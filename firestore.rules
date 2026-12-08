@@ -57,6 +57,23 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/matches/$(pid)).data.status == 'active';
     }
 
+    function hasMutualLikesOrAcceptedFriend(u1, u2) {
+      let ab = u1 + '_' + u2;
+      let ba = u2 + '_' + u1;
+      return (
+        existsAfter(/databases/$(database)/documents/likes/$(ab))
+        && existsAfter(/databases/$(database)/documents/likes/$(ba))
+        && getAfter(/databases/$(database)/documents/likes/$(ab)).data.type in ['like', 'superlike']
+        && getAfter(/databases/$(database)/documents/likes/$(ba)).data.type in ['like', 'superlike']
+      ) || (
+        existsAfter(/databases/$(database)/documents/friend_requests/$(ab))
+        && getAfter(/databases/$(database)/documents/friend_requests/$(ab)).data.status == 'accepted'
+      ) || (
+        existsAfter(/databases/$(database)/documents/friend_requests/$(ba))
+        && getAfter(/databases/$(database)/documents/friend_requests/$(ba)).data.status == 'accepted'
+      );
+    }
+
     // ==================== ENTITY VALIDATION BLUEPRINTS ====================
     function isValidUserAccount(data) {
       return data.keys().hasAll(['uid', 'role', 'accountStatus', 'membershipTier', 'ageConfirmed18Plus', 'birthDate', 'onboardingCompleted', 'createdAt', 'updatedAt'])
@@ -219,6 +236,31 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidFriendRequest(data) {
+      return data.keys().hasAll(['requestId', 'fromUid', 'toUid', 'fromName', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['requestId', 'fromUid', 'toUid', 'fromName', 'fromPhotoUrl', 'introMessage', 'status', 'createdAt', 'updatedAt'])
+        && isValidPairId(data.requestId)
+        && isValidId(data.fromUid) && isValidId(data.toUid)
+        && data.fromUid != data.toUid
+        && data.requestId == data.fromUid + '_' + data.toUid
+        && data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 60
+        && (!('fromPhotoUrl' in data) || (data.fromPhotoUrl is string && data.fromPhotoUrl.size() <= 1024))
+        && (!('introMessage' in data) || (data.introMessage is string && data.introMessage.size() <= 400))
+        && data.status in ['pending', 'accepted', 'declined']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedProfile(data) {
+      return data.keys().hasAll(['saveId', 'ownerUid', 'targetUid', 'createdAt'])
+        && data.keys().hasOnly(['saveId', 'ownerUid', 'targetUid', 'createdAt'])
+        && isValidPairId(data.saveId)
+        && isValidId(data.ownerUid) && isValidId(data.targetUid)
+        && data.ownerUid != data.targetUid
+        && data.saveId == data.ownerUid + '_' + data.targetUid
+        && data.createdAt is timestamp;
+    }
+
     function isValidMatch(data) {
       return data.keys().hasAll(['matchId', 'userA', 'userB', 'status', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['matchId', 'userA', 'userB', 'status', 'createdAt', 'updatedAt'])
@@ -266,7 +308,7 @@ service cloud.firestore {
         && isValidId(data.notificationId)
         && isValidId(data.recipientUid)
         && (!('actorUid' in data) || isValidId(data.actorUid))
-        && data.type in ['match', 'message', 'like', 'verification', 'subscription', 'security']
+        && data.type in ['match', 'message', 'like', 'friend_request', 'friend_accepted', 'verification', 'subscription', 'security']
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
         && data.body is string && data.body.size() >= 1 && data.body.size() <= 300
         && data.read is bool
@@ -583,7 +625,72 @@ service cloud.firestore {
       allow delete: if isValidPairId(likeId) && isSignedIn() && existing().fromUid == request.auth.uid;
     }
 
-    // Mutual Matches (requires mutual like/superlike on both sides)
+    // Friend Requests (sender creates pending, recipient accepts/declines)
+    match /friend_requests/{requestId} {
+      allow get: if isValidPairId(requestId) && isSignedIn() && (
+        existing().fromUid == request.auth.uid
+        || existing().toUid == request.auth.uid
+        || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.fromUid == request.auth.uid
+        || resource.data.toUid == request.auth.uid
+      );
+      allow create: if isValidPairId(requestId)
+        && isSignedIn()
+        && isValidFriendRequest(incoming())
+        && incoming().fromUid == request.auth.uid
+        && incoming().requestId == requestId
+        && incoming().status == 'pending'
+        && !isBlockedEitherWay(incoming().toUid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidPairId(requestId)
+        && isSignedIn()
+        && isValidFriendRequest(incoming())
+        && incoming().requestId == existing().requestId
+        && incoming().fromUid == existing().fromUid
+        && incoming().toUid == existing().toUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && !isBlockedEitherWay(existing().fromUid == request.auth.uid ? existing().toUid : existing().fromUid)
+        && (
+          (
+            existing().toUid == request.auth.uid
+            && existing().status == 'pending'
+            && incoming().status in ['accepted', 'declined']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          || (
+            existing().fromUid == request.auth.uid
+            && (existing().status != 'accepted' || !isMatchedWith(existing().toUid))
+            && incoming().status == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'introMessage', 'fromName', 'fromPhotoUrl', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidPairId(requestId) && isSignedIn() && (
+        existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid
+      );
+    }
+
+    // Saved / Bookmarked Profiles (owner-only)
+    match /saved_profiles/{saveId} {
+      allow get: if isValidPairId(saveId) && isSignedIn() && (
+        existing().ownerUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isValidPairId(saveId)
+        && isSignedIn()
+        && isValidSavedProfile(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().saveId == saveId
+        && !isBlockedEitherWay(incoming().targetUid)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidPairId(saveId) && isSignedIn() && existing().ownerUid == request.auth.uid;
+    }
+
+    // Mutual Matches (requires mutual like/superlike OR accepted friend request)
     match /matches/{matchId} {
       allow get: if isValidPairId(matchId) && isSignedIn() && (
         existing().userA == request.auth.uid
@@ -602,10 +709,7 @@ service cloud.firestore {
         && incoming().status == 'active'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && exists(/databases/$(database)/documents/likes/$(incoming().userA + '_' + incoming().userB))
-        && exists(/databases/$(database)/documents/likes/$(incoming().userB + '_' + incoming().userA))
-        && get(/databases/$(database)/documents/likes/$(incoming().userA + '_' + incoming().userB)).data.type in ['like', 'superlike']
-        && get(/databases/$(database)/documents/likes/$(incoming().userB + '_' + incoming().userA)).data.type in ['like', 'superlike'];
+        && hasMutualLikesOrAcceptedFriend(incoming().userA, incoming().userB);
       allow update: if isValidPairId(matchId)
         && isSignedIn()
         && isValidMatch(incoming())
@@ -615,7 +719,12 @@ service cloud.firestore {
         && incoming().matchId == existing().matchId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && (
+          isAdmin()
+          || incoming().status == 'unmatched'
+          || (incoming().status == 'active' && hasMutualLikesOrAcceptedFriend(existing().userA, existing().userB))
+        );
       allow delete: if isValidPairId(matchId) && isSignedIn() && (
         existing().userA == request.auth.uid || existing().userB == request.auth.uid || isAdmin()
       );
@@ -633,8 +742,8 @@ service cloud.firestore {
         && isSignedIn()
         && isValidConversation(incoming())
         && (incoming().userA == request.auth.uid || incoming().userB == request.auth.uid)
-        && exists(/databases/$(database)/documents/matches/$(conversationId))
-        && get(/databases/$(database)/documents/matches/$(conversationId)).data.status == 'active'
+        && existsAfter(/databases/$(database)/documents/matches/$(conversationId))
+        && getAfter(/databases/$(database)/documents/matches/$(conversationId)).data.status == 'active'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidPairId(conversationId)
@@ -668,8 +777,8 @@ service cloud.firestore {
           && incoming().messageId == messageId
           && incoming().senderUid == request.auth.uid
           && !isBlockedEitherWay(incoming().recipientUid)
-          && exists(/databases/$(database)/documents/matches/$(conversationId))
-          && get(/databases/$(database)/documents/matches/$(conversationId)).data.status == 'active'
+          && existsAfter(/databases/$(database)/documents/matches/$(conversationId))
+          && getAfter(/databases/$(database)/documents/matches/$(conversationId)).data.status == 'active'
           && incoming().read == false
           && incoming().createdAt == request.time;
         allow update: if isValidPairId(conversationId) && isValidId(messageId)

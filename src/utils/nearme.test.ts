@@ -17,7 +17,11 @@ import {
   isLocationExpired,
   quantizeCoordinates,
 } from './geo';
-import { computeCompatibility } from './matchmaking';
+import {
+  computeCompatibility,
+  formatCompatibilityReason,
+  normalizeReasonKey,
+} from './matchmaking';
 import {
   formatLocalizedCurrency,
   formatLocalizedDate,
@@ -201,6 +205,32 @@ test('matchmaking compatibility computes transparent reasons', () => {
   assert.ok(result.score >= 50 && result.score <= 99);
   assert.ok(result.reasons.some((r) => r.key === 'matchmaking.reasons.sharedInterests'));
   assert.ok(calculateProfileCompletion(viewer, 1) >= 90);
+
+  // Verify normalization & formatting never double-prefix matchmaking.reasons.*
+  assert.equal(normalizeReasonKey('matchmaking.reasons.mutualPreference'), 'matchmaking.reasons.mutualPreference');
+  assert.equal(normalizeReasonKey('mutualPreference'), 'matchmaking.reasons.mutualPreference');
+
+  const dict: Record<string, string> = {
+    'matchmaking.reasons.mutualPreference': 'تطابق دوطرفه معیارهای جستجو',
+    'matchmaking.reasons.sharedInterests': 'هر دو به {{items}} علاقه دارید',
+    'common.interestLabels.travel': 'سفر',
+    'common.interestLabels.music': 'موسیقی',
+  };
+  const fakeT = (key: string, opts?: Record<string, unknown>) => {
+    let val = dict[key] ?? (typeof opts?.defaultValue === 'string' ? opts.defaultValue : key);
+    if (opts && typeof opts.items === 'string') {
+      val = val.replace('{{items}}', opts.items);
+    }
+    return val;
+  };
+  assert.equal(
+    formatCompatibilityReason({ key: 'matchmaking.reasons.mutualPreference' }, fakeT),
+    'تطابق دوطرفه معیارهای جستجو'
+  );
+  assert.equal(
+    formatCompatibilityReason({ key: 'matchmaking.reasons.sharedInterests', items: ['travel', 'music'] }, fakeT),
+    'هر دو به سفر, موسیقی علاقه دارید'
+  );
 });
 
 test('localization handles RTL/LTR, Jalali calendar, and 6-language formatting', () => {

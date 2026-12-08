@@ -173,6 +173,7 @@ export async function searchNearbyProfiles(params: {
 }
 
 export interface GlobalDiscoverFilters {
+  queryText?: string;
   gender: PreferredGender;
   minAge: number;
   maxAge: number;
@@ -205,10 +206,23 @@ export async function searchGlobalProfiles(
       )
     );
 
+    const needle = (filters.queryText || '').trim().toLowerCase();
     const results: NearbyCandidate[] = [];
     for (const d of snap.docs) {
       const profile = d.data() as UserProfile;
       if (profile.uid === viewerProfile.uid || blockedSet.has(profile.uid)) continue;
+      if (needle) {
+        const haystack = [
+          profile.displayName,
+          profile.city,
+          profile.country,
+          profile.occupation || '',
+          profile.biography || '',
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(needle)) continue;
+      }
       if (profile.age < filters.minAge || profile.age > filters.maxAge) continue;
       if (filters.gender !== 'everyone' && profile.gender !== filters.gender) continue;
       if (

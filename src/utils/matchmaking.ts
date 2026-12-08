@@ -89,3 +89,32 @@ export function computeCompatibility(
     reasons,
   };
 }
+
+export function normalizeReasonKey(key: string): string {
+  const cleaned = key.trim();
+  if (cleaned.startsWith('matchmaking.reasons.')) {
+    return cleaned;
+  }
+  return `matchmaking.reasons.${cleaned}`;
+}
+
+export function formatCompatibilityReason(
+  reason: { key: string; items?: string[] },
+  translate: (key: string, options: Record<string, string>) => string
+): string {
+  const fullKey = normalizeReasonKey(reason.key);
+  const rawItems = reason.items || [];
+  const isInterestReason = fullKey.endsWith('.sharedInterests');
+  const formattedItems = rawItems
+    .map((item) =>
+      isInterestReason
+        ? translate(`common.interestLabels.${item}`, { defaultValue: item })
+        : item
+    )
+    .join(', ');
+
+  return translate(fullKey, {
+    items: formattedItems,
+    defaultValue: formattedItems || fullKey,
+  });
+}

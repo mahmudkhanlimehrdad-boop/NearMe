@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  ArrowLeft,
   Ban,
   Check,
   CheckCheck,
@@ -26,7 +27,12 @@ import {
   subscribeConversations,
   subscribeMessages,
 } from '../../services/chatService';
-import { blockUser, submitReport, unmatchUser } from '../../services/matchService';
+import {
+  blockUser,
+  getPairFriendIntroNote,
+  submitReport,
+  unmatchUser,
+} from '../../services/matchService';
 
 const QUICK_EMOJIS = ['👋', '😊', '✨', '❤️', '☕', '🌍', '🎵', '🙌'];
 
@@ -45,6 +51,7 @@ export const MessagesPage: React.FC = () => {
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('Inappropriate behavior');
+  const [introNote, setIntroNote] = useState<{ senderUid: string; text: string } | null>(null);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const typingTimeoutRef = useRef<number | null>(null);
@@ -81,8 +88,11 @@ export const MessagesPage: React.FC = () => {
   useEffect(() => {
     if (!activeConv || !firebaseUser) {
       setMessages([]);
+      setIntroNote(null);
       return;
     }
+    const peerUid = activeConv.userA === firebaseUser.uid ? activeConv.userB : activeConv.userA;
+    void getPairFriendIntroNote(firebaseUser.uid, peerUid).then(setIntroNote);
     const unsub = subscribeMessages(activeConv.conversationId, (msgs) => {
       setMessages(msgs);
       void markConversationRead(activeConv, firebaseUser.uid, msgs);
@@ -190,7 +200,11 @@ export const MessagesPage: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 min-h-[70vh]">
           {/* Conversation List */}
-          <aside className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 overflow-hidden flex flex-col">
+          <aside
+            className={`rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 overflow-hidden flex-col ${
+              activeConv ? 'hidden md:flex' : 'flex'
+            }`}
+          >
             <div className="p-4 border-b border-slate-200 dark:border-white/10">
               <h1 className="font-display text-lg font-bold">{t('messages.conversationsTitle')}</h1>
             </div>
@@ -253,7 +267,11 @@ export const MessagesPage: React.FC = () => {
           </aside>
 
           {/* Chat Thread */}
-          <section className="md:col-span-2 rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 overflow-hidden flex flex-col">
+          <section
+            className={`md:col-span-2 rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 overflow-hidden flex-col ${
+              activeConv ? 'flex' : 'hidden md:flex'
+            }`}
+          >
             {!activeConv ? (
               <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-500 dark:text-[#A7AFBF] space-y-2">
                 <MessageCircle className="w-10 h-10 opacity-50" />
@@ -263,34 +281,43 @@ export const MessagesPage: React.FC = () => {
               <>
                 {/* Thread Header */}
                 <div className="p-4 border-b border-slate-200 dark:border-white/10 flex items-center justify-between gap-3">
-                  <Link
-                    to={activePeer ? `/profile/${activePeer.uid}` : '#'}
-                    className="flex items-center gap-3 min-w-0"
-                  >
-                    <div className="w-10 h-10 rounded-full bg-[#202737] overflow-hidden flex items-center justify-center shrink-0">
-                      {activePeer?.mainPhotoUrl ? (
-                        <img
-                          src={activePeer.mainPhotoUrl}
-                          alt={activePeer.displayName}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <User className="w-4 h-4 text-[#A7AFBF]" />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-display font-bold text-sm truncate">
-                        {activePeer?.displayName || '...'}
-                      </p>
-                      <p className="text-[11px] text-[#35C98A]">
-                        {peerIsTyping
-                          ? t('messages.typing')
-                          : activePeer?.isOnline
-                            ? t('messages.online')
-                            : activePeer?.city || ''}
-                      </p>
-                    </div>
-                  </Link>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Link
+                      to="/messages"
+                      aria-label={t('onboarding.back')}
+                      className="md:hidden p-2 -ms-2 rounded-xl text-slate-500 dark:text-[#A7AFBF] hover:bg-slate-100 dark:hover:bg-white/5"
+                    >
+                      <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+                    </Link>
+                    <Link
+                      to={activePeer ? `/profile/${activePeer.uid}` : '#'}
+                      className="flex items-center gap-3 min-w-0"
+                    >
+                      <div className="w-10 h-10 rounded-full bg-[#202737] overflow-hidden flex items-center justify-center shrink-0">
+                        {activePeer?.mainPhotoUrl ? (
+                          <img
+                            src={activePeer.mainPhotoUrl}
+                            alt={activePeer.displayName}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <User className="w-4 h-4 text-[#A7AFBF]" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-display font-bold text-sm truncate">
+                          {activePeer?.displayName || '...'}
+                        </p>
+                        <p className="text-[11px] text-[#35C98A]">
+                          {peerIsTyping
+                            ? t('messages.typing')
+                            : activePeer?.isOnline
+                              ? t('messages.online')
+                              : activePeer?.city || ''}
+                        </p>
+                      </div>
+                    </Link>
+                  </div>
 
                   <div className="flex items-center gap-1.5">
                     <button
@@ -334,7 +361,28 @@ export const MessagesPage: React.FC = () => {
 
                 {/* Messages */}
                 <div className="flex-1 p-4 space-y-3 overflow-y-auto max-h-[55vh]">
-                  {messages.length === 0 ? (
+                  {introNote && !messages.some((m) => m.text === introNote.text) && (
+                    <div
+                      className={`flex ${
+                        introNote.senderUid === firebaseUser?.uid ? 'justify-end' : 'justify-start'
+                      }`}
+                    >
+                      <div
+                        className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm space-y-1 border ${
+                          introNote.senderUid === firebaseUser?.uid
+                            ? 'bg-[#FF5277]/90 border-[#FF5277] text-white'
+                            : 'bg-[#9B7BFF]/15 border-[#9B7BFF]/30 text-slate-900 dark:text-white'
+                        }`}
+                      >
+                        <p className="text-[10px] font-semibold opacity-80">
+                          {t('messages.friendIntroBadge')}
+                        </p>
+                        <p className="whitespace-pre-wrap break-words">{introNote.text}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {messages.length === 0 && !introNote ? (
                     <p className="text-center text-xs text-slate-500 dark:text-[#A7AFBF] py-8">
                       {t('messages.emptyThread')}
                     </p>

@@ -228,7 +228,7 @@
         "notificationId": { "type": "string", "maxLength": 128 },
         "recipientUid": { "type": "string", "maxLength": 128 },
         "actorUid": { "type": "string", "maxLength": 128 },
-        "type": { "type": "string", "enum": ["match", "message", "like", "verification", "subscription", "security"], "maxLength": 24 },
+        "type": { "type": "string", "enum": ["match", "message", "like", "friend_request", "friend_accepted", "verification", "subscription", "security"], "maxLength": 24 },
         "title": { "type": "string", "maxLength": 120 },
         "body": { "type": "string", "maxLength": 300 },
         "read": { "type": "boolean" },
@@ -327,6 +327,35 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["logId", "actorUid", "action", "details", "createdAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Directional friend request with optional intro message.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "maxLength": 260, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "fromPhotoUrl": { "type": "string", "maxLength": 1024 },
+        "introMessage": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"], "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "fromUid", "toUid", "fromName", "status", "createdAt", "updatedAt"]
+    },
+    "SavedProfile": {
+      "title": "SavedProfile",
+      "description": "Owner-only bookmarked profile reference.",
+      "type": "object",
+      "properties": {
+        "saveId": { "type": "string", "maxLength": 260, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["saveId", "ownerUid", "targetUid", "createdAt"]
     }
   },
   "firestore": {
@@ -405,6 +434,14 @@
     "/audit_logs/{logId}": {
       "schema": { "$ref": "#/entities/AuditLog" },
       "description": "Immutable admin audit log entries."
+    },
+    "/friend_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Friend requests with optional icebreaker intro messages."
+    },
+    "/saved_profiles/{saveId}": {
+      "schema": { "$ref": "#/entities/SavedProfile" },
+      "description": "Owner-only bookmarked profiles."
     }
   }
 }

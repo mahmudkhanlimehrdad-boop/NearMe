@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   BadgeCheck,
   Ban,
+  Bookmark,
+  Check,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -17,6 +19,8 @@ import {
   Send,
   Sparkles,
   User,
+  UserCheck,
+  UserPlus,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type {
@@ -27,14 +31,22 @@ import type {
 } from '../../types/nearme';
 import { useApp } from '../../contexts/AppContext';
 import { AppShell } from '../../components/AppShell';
+import { IcebreakerModal } from '../../components/IcebreakerModal';
 import { getUserPhotos, getUserProfile } from '../../services/profileService';
 import { getAuthorizedProfileContacts } from '../../services/contactService';
 import {
+  acceptFriendRequest,
   blockUser,
+  cancelFriendRequest,
+  getPeerRelationshipState,
+  getRelationshipSnapshot,
   isUserBlocked,
   recordInteraction,
+  sendFriendRequest,
   submitReport,
+  toggleSaveProfile,
   unblockUser,
+  type PeerRelationshipState,
 } from '../../services/matchService';
 import { computeCompatibility } from '../../utils/matchmaking';
 import { CONTACT_METHODS, getContactExternalUrl, makePairId } from '../../utils/validation';
@@ -59,12 +71,22 @@ export const UserProfileViewPage: React.FC = () => {
   const [photoIdx, setPhotoIdx] = useState(0);
   const [authorizedContacts, setAuthorizedContacts] = useState<AuthorizedContacts>({});
   const [isMutualMatch, setIsMutualMatch] = useState(false);
+  const [peerRel, setPeerRel] = useState<PeerRelationshipState>({});
   const [blocked, setBlocked] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [acting, setActing] = useState(false);
+  const [icebreakerOpen, setIcebreakerOpen] = useState(false);
+  const [toastMsg, setToastMsg] = useState('');
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('Fake or misleading profile');
   const [reportDetails, setReportDetails] = useState('');
   const [reportSent, setReportSent] = useState(false);
+
+  const loadRelationship = useCallback(async () => {
+    if (!firebaseUser || !uid || firebaseUser.uid === uid) return;
+    const snap = await getRelationshipSnapshot(firebaseUser.uid);
+    setPeerRel(getPeerRelationshipState(snap, uid));
+  }, [firebaseUser, uid]);
 
   useEffect(() => {
     if (!uid || !firebaseUser) return;
@@ -75,14 +97,16 @@ export const UserProfileViewPage: React.FC = () => {
       getUserPhotos(uid, firebaseUser.uid).catch(() => []),
       getAuthorizedProfileContacts(uid, firebaseUser.uid),
       isUserBlocked(firebaseUser.uid, uid),
+      firebaseUser.uid !== uid ? getRelationshipSnapshot(firebaseUser.uid) : Promise.resolve(null),
     ])
-      .then(([prof, phList, contactRes, isBlk]) => {
+      .then(([prof, phList, contactRes, isBlk, relSnap]) => {
         if (!active) return;
         setTargetProfile(prof);
         setPhotos(phList);
         setAuthorizedContacts(contactRes.contacts);
         setIsMutualMatch(contactRes.isMutualMatch);
         setBlocked(isBlk || contactRes.isBlocked);
+        if (relSnap) setPeerRel(getPeerRelationshipState(relSnap, uid));
         setPhotoIdx(0);
       })
       .finally(() => {
@@ -93,24 +117,116 @@ export const UserProfileViewPage: React.FC = () => {
     };
   }, [uid, firebaseUser]);
 
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    window.setTimeout(() => {
+      setToastMsg((curr) => (curr === msg ? '' : curr));
+    }, 3500);
+  };
+
   const handleLike = async (type: 'like' | 'superlike') => {
     if (!myProfile || !targetProfile) return;
-    const res = await recordInteraction({
-      fromUid: myProfile.uid,
-      fromName: myProfile.displayName,
-      toUid: targetProfile.uid,
-      type,
-    });
-    if (res.matched && res.matchId) {
+    setActing(true);
+    try {
+      const res = await recordInteraction({
+        fromUid: myProfile.uid,
+        fromName: myProfile.displayName,
+        toUid: targetProfile.uid,
+        type,
+      });
+      await loadRelationship();
+      if (res.matched && res.matchId) {
+        setIsMutualMatch(true);
+        setMatchCelebration({
+          matchId: res.matchId,
+          peerName: targetProfile.displayName,
+          peerPhoto: targetProfile.mainPhotoUrl,
+        });
+        const updatedContacts = await getAuthorizedProfileContacts(targetProfile.uid, myProfile.uid);
+        setAuthorizedContacts(updatedContacts.contacts);
+      }
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleFriendRequest = async (introMessage?: string) => {
+    if (!myProfile || !targetProfile) return;
+    setActing(true);
+    try {
+      const res = await sendFriendRequest({
+        fromUid: myProfile.uid,
+        fromName: myProfile.displayName,
+        fromPhotoUrl: myProfile.mainPhotoUrl,
+        toUid: targetProfile.uid,
+        introMessage,
+      });
+      await loadRelationship();
+      if (res.status === 'matched' && res.matchId) {
+        setIsMutualMatch(true);
+        const updatedContacts = await getAuthorizedProfileContacts(targetProfile.uid, myProfile.uid);
+        setAuthorizedContacts(updatedContacts.contacts);
+        if (introMessage) {
+          navigate(`/messages/${res.matchId}`);
+        } else {
+          setMatchCelebration({
+            matchId: res.matchId,
+            peerName: targetProfile.displayName,
+            peerPhoto: targetProfile.mainPhotoUrl,
+          });
+        }
+      } else {
+        showToast(
+          introMessage
+            ? t('card.messageRequestSentToast', { name: targetProfile.displayName })
+            : t('card.friendRequestSentToast', { name: targetProfile.displayName })
+        );
+      }
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleAcceptFriend = async () => {
+    if (!myProfile || !targetProfile) return;
+    setActing(true);
+    try {
+      const res = await acceptFriendRequest({
+        currentUid: myProfile.uid,
+        currentName: myProfile.displayName,
+        requesterUid: targetProfile.uid,
+      });
       setIsMutualMatch(true);
+      await loadRelationship();
+      const updatedContacts = await getAuthorizedProfileContacts(targetProfile.uid, myProfile.uid);
+      setAuthorizedContacts(updatedContacts.contacts);
       setMatchCelebration({
         matchId: res.matchId,
         peerName: targetProfile.displayName,
         peerPhoto: targetProfile.mainPhotoUrl,
       });
-      const updatedContacts = await getAuthorizedProfileContacts(targetProfile.uid, myProfile.uid);
-      setAuthorizedContacts(updatedContacts.contacts);
+    } finally {
+      setActing(false);
     }
+  };
+
+  const handleCancelFriend = async () => {
+    if (!myProfile || !targetProfile) return;
+    setActing(true);
+    try {
+      await cancelFriendRequest(myProfile.uid, targetProfile.uid);
+      await loadRelationship();
+      showToast(t('card.requestCanceledToast'));
+    } finally {
+      setActing(false);
+    }
+  };
+
+  const handleToggleSave = async () => {
+    if (!myProfile || !targetProfile) return;
+    const saved = await toggleSaveProfile(myProfile.uid, targetProfile.uid);
+    setPeerRel((prev) => ({ ...prev, saved }));
+    showToast(saved ? t('card.savedToast') : t('card.unsavedToast'));
   };
 
   const handleBlockToggle = async () => {
@@ -185,10 +301,19 @@ export const UserProfileViewPage: React.FC = () => {
 
   const activePhoto = visiblePhotos[photoIdx];
   const visibleContactEntries = CONTACT_METHODS.filter((m) => Boolean(authorizedContacts[m]));
+  const hasIncomingRequest = peerRel.incomingRequest?.status === 'pending';
+  const hasOutgoingRequest = peerRel.outgoingRequest?.status === 'pending';
+  const isLiked = peerRel.likeType === 'like' || peerRel.likeType === 'superlike';
 
   return (
     <AppShell>
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {toastMsg && (
+          <div className="rounded-2xl bg-[#171C28] border border-white/10 px-4 py-3 text-xs text-white">
+            {toastMsg}
+          </div>
+        )}
+
         <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 overflow-hidden grid grid-cols-1 md:grid-cols-2">
           {/* Photo Carousel */}
           <div className="relative aspect-[4/4.5] bg-slate-100 dark:bg-[#202737]">
@@ -208,11 +333,26 @@ export const UserProfileViewPage: React.FC = () => {
               </div>
             )}
 
+            {!isOwn && (
+              <button
+                type="button"
+                onClick={handleToggleSave}
+                aria-label={peerRel.saved ? t('card.savedProfile') : t('card.saveProfile')}
+                className={`absolute top-3 end-3 p-2.5 rounded-xl backdrop-blur-md transition-colors ${
+                  peerRel.saved ? 'bg-[#FF5277] text-white' : 'bg-black/60 text-white'
+                }`}
+              >
+                <Bookmark className={`w-4 h-4 ${peerRel.saved ? 'fill-current' : ''}`} />
+              </button>
+            )}
+
             {visiblePhotos.length > 1 && (
               <>
                 <button
                   type="button"
-                  onClick={() => setPhotoIdx((i) => (i - 1 + visiblePhotos.length) % visiblePhotos.length)}
+                  onClick={() =>
+                    setPhotoIdx((i) => (i - 1 + visiblePhotos.length) % visiblePhotos.length)
+                  }
                   className="absolute start-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/60 text-white"
                   aria-label="Previous photo"
                 >
@@ -236,7 +376,8 @@ export const UserProfileViewPage: React.FC = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <h1 className="font-display text-2xl font-bold">
-                    {targetProfile.displayName}, <span className="tabular-nums">{targetProfile.age}</span>
+                    {targetProfile.displayName},{' '}
+                    <span className="tabular-nums">{targetProfile.age}</span>
                   </h1>
                   {targetProfile.verificationStatus === 'verified' && (
                     <BadgeCheck className="w-5 h-5 text-[#35C98A]" />
@@ -269,12 +410,16 @@ export const UserProfileViewPage: React.FC = () => {
 
               <div className="space-y-2 text-xs text-slate-600 dark:text-[#A7AFBF]">
                 <p>
-                  <strong className="text-slate-900 dark:text-white">{t('common.relationshipGoals')}:</strong>{' '}
+                  <strong className="text-slate-900 dark:text-white">
+                    {t('common.relationshipGoals')}:
+                  </strong>{' '}
                   {t(`common.goals.${targetProfile.relationshipGoals}`)}
                 </p>
                 {targetProfile.interests?.length > 0 && (
                   <p>
-                    <strong className="text-slate-900 dark:text-white">{t('common.interests')}:</strong>{' '}
+                    <strong className="text-slate-900 dark:text-white">
+                      {t('common.interests')}:
+                    </strong>{' '}
                     {targetProfile.interests
                       .map((i) => t(`common.interestLabels.${i}`, { defaultValue: i }))
                       .join(' · ')}
@@ -282,7 +427,9 @@ export const UserProfileViewPage: React.FC = () => {
                 )}
                 {targetProfile.languages?.length > 0 && (
                   <p>
-                    <strong className="text-slate-900 dark:text-white">{t('common.languages')}:</strong>{' '}
+                    <strong className="text-slate-900 dark:text-white">
+                      {t('common.languages')}:
+                    </strong>{' '}
                     {targetProfile.languages.join(' · ')}
                   </p>
                 )}
@@ -291,61 +438,121 @@ export const UserProfileViewPage: React.FC = () => {
 
             {/* Action Buttons */}
             {!isOwn && (
-              <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-white/10">
+              <div className="space-y-2.5 pt-4 border-t border-slate-200 dark:border-white/10">
                 {blocked ? (
                   <div className="p-3 rounded-xl bg-[#F05265]/15 text-xs text-[#F05265] flex items-center justify-between">
                     <span>{t('profile.blockedNotice')}</span>
-                    <button type="button" onClick={handleBlockToggle} className="underline font-semibold">
+                    <button
+                      type="button"
+                      onClick={handleBlockToggle}
+                      className="underline font-semibold"
+                    >
                       {t('profile.unblockUser')}
                     </button>
                   </div>
                 ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {isMutualMatch && myProfile ? (
-                      <Link
-                        to={`/messages/${makePairId(myProfile.uid, targetProfile.uid)}`}
-                        className="flex-1 py-2.5 px-4 rounded-xl bg-[#FF5277] text-white text-xs font-semibold flex items-center justify-center gap-1.5"
-                      >
-                        <MessageCircle className="w-4 h-4" />
-                        <span>{t('likes.startChat')}</span>
-                      </Link>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleLike('like')}
+                  <>
+                    <div className="flex flex-wrap gap-2">
+                      {isMutualMatch && myProfile ? (
+                        <Link
+                          to={`/messages/${makePairId(myProfile.uid, targetProfile.uid)}`}
                           className="flex-1 py-2.5 px-4 rounded-xl bg-[#FF5277] text-white text-xs font-semibold flex items-center justify-center gap-1.5"
                         >
-                          <Heart className="w-4 h-4" />
-                          <span>{t('nearby.like')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleLike('superlike')}
-                          className="py-2.5 px-4 rounded-xl bg-[#9B7BFF]/15 text-[#9B7BFF] text-xs font-semibold flex items-center justify-center gap-1.5"
-                        >
-                          <Sparkles className="w-4 h-4" />
-                          <span>{t('nearby.superlike')}</span>
-                        </button>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      onClick={handleBlockToggle}
-                      className="p-2.5 rounded-xl bg-slate-100 dark:bg-[#202737] text-slate-600 dark:text-[#A7AFBF] hover:text-[#F05265]"
-                      aria-label={t('profile.blockUser')}
-                    >
-                      <Ban className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setReportOpen(true)}
-                      className="p-2.5 rounded-xl bg-slate-100 dark:bg-[#202737] text-slate-600 dark:text-[#A7AFBF] hover:text-[#F2B749]"
-                      aria-label={t('profile.reportUser')}
-                    >
-                      <Flag className="w-4 h-4" />
-                    </button>
-                  </div>
+                          <MessageCircle className="w-4 h-4" />
+                          <span>{t('card.openChatBtn')}</span>
+                        </Link>
+                      ) : (
+                        <>
+                          {hasIncomingRequest ? (
+                            <button
+                              type="button"
+                              disabled={acting}
+                              onClick={handleAcceptFriend}
+                              className="flex-1 py-2.5 px-3 rounded-xl bg-[#35C98A] text-[#0D1018] text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
+                            >
+                              <UserCheck className="w-4 h-4" />
+                              <span>{t('card.acceptFriendBtn')}</span>
+                            </button>
+                          ) : hasOutgoingRequest ? (
+                            <button
+                              type="button"
+                              disabled={acting}
+                              onClick={handleCancelFriend}
+                              className="flex-1 py-2.5 px-3 rounded-xl bg-[#9B7BFF]/15 text-[#9B7BFF] border border-[#9B7BFF]/30 text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
+                            >
+                              <Check className="w-4 h-4" />
+                              <span>{t('card.requestSentBtn')}</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={acting}
+                              onClick={() => handleFriendRequest()}
+                              className="flex-1 py-2.5 px-3 rounded-xl bg-[#9B7BFF]/15 text-[#9B7BFF] text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
+                            >
+                              <UserPlus className="w-4 h-4" />
+                              <span>{t('card.addFriendBtn')}</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            disabled={acting}
+                            onClick={() => setIcebreakerOpen(true)}
+                            className="flex-1 py-2.5 px-3 rounded-xl bg-[#FF5277]/15 text-[#FF5277] border border-[#FF5277]/30 text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
+                          >
+                            <MessageCircle className="w-4 h-4" />
+                            <span>{t('card.sendMessageBtn')}</span>
+                          </button>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {!isMutualMatch && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={acting}
+                            onClick={() => handleLike('like')}
+                            className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 ${
+                              isLiked
+                                ? 'bg-[#FF5277]/20 text-[#FF5277] border border-[#FF5277]/40'
+                                : 'bg-[#FF5277] text-white'
+                            }`}
+                          >
+                            <Heart className={`w-4 h-4 ${isLiked ? 'fill-current' : ''}`} />
+                            <span>{isLiked ? t('card.likedBtn') : t('nearby.like')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={acting}
+                            onClick={() => handleLike('superlike')}
+                            className="py-2.5 px-4 rounded-xl bg-[#9B7BFF]/15 text-[#9B7BFF] text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
+                          >
+                            <Sparkles className="w-4 h-4" />
+                            <span>{t('nearby.superlike')}</span>
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={handleBlockToggle}
+                        className="p-2.5 rounded-xl bg-slate-100 dark:bg-[#202737] text-slate-600 dark:text-[#A7AFBF] hover:text-[#F05265]"
+                        aria-label={t('profile.blockUser')}
+                      >
+                        <Ban className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReportOpen(true)}
+                        className="p-2.5 rounded-xl bg-slate-100 dark:bg-[#202737] text-slate-600 dark:text-[#A7AFBF] hover:text-[#F2B749]"
+                        aria-label={t('profile.reportUser')}
+                      >
+                        <Flag className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </>
                 )}
               </div>
             )}
@@ -410,6 +617,19 @@ export const UserProfileViewPage: React.FC = () => {
             </div>
           )}
         </section>
+
+        {icebreakerOpen && (
+          <IcebreakerModal
+            target={targetProfile}
+            isMatched={isMutualMatch}
+            sending={acting}
+            onClose={() => setIcebreakerOpen(false)}
+            onSend={async (msg) => {
+              await handleFriendRequest(msg);
+              setIcebreakerOpen(false);
+            }}
+          />
+        )}
 
         {/* Report Modal */}
         {reportOpen && (

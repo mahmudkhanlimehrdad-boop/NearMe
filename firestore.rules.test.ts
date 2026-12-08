@@ -34,6 +34,11 @@ test('firestore.rules enforces Phase 0 Dirty Dozen security invariants', () => {
 
   // 7. Immutable audit logs
   assert.match(rulesText, /match \/audit_logs\/\{logId\}[\s\S]*allow update, delete: if false;/);
+
+  // 8. Friend requests & saved profiles rules present and constrained
+  assert.match(rulesText, /match \/friend_requests\/\{requestId\}[\s\S]*incoming\(\)\.status == 'pending'[\s\S]*existing\(\)\.toUid == request\.auth\.uid/);
+  assert.match(rulesText, /match \/saved_profiles\/\{saveId\}[\s\S]*resource\.data\.ownerUid == request\.auth\.uid[\s\S]*allow update: if false;/);
+  assert.match(rulesText, /hasMutualLikesOrAcceptedFriend\(/);
 });
 
 test('Dirty Dozen payload simulation rejects underage, private contact leak, and blocked reads', () => {

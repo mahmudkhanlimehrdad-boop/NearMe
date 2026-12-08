@@ -175,11 +175,38 @@ export interface ChatMessage {
   createdAt: unknown;
 }
 
+export interface FriendRequestRecord {
+  requestId: string;
+  fromUid: string;
+  toUid: string;
+  fromName: string;
+  fromPhotoUrl?: string;
+  introMessage?: string;
+  status: 'pending' | 'accepted' | 'declined';
+  createdAt: unknown;
+  updatedAt: unknown;
+}
+
+export interface SavedProfile {
+  saveId: string;
+  ownerUid: string;
+  targetUid: string;
+  createdAt: unknown;
+}
+
 export interface NotificationItem {
   notificationId: string;
   recipientUid: string;
   actorUid?: string;
-  type: 'match' | 'message' | 'like' | 'verification' | 'subscription' | 'security';
+  type:
+    | 'match'
+    | 'message'
+    | 'like'
+    | 'friend_request'
+    | 'friend_accepted'
+    | 'verification'
+    | 'subscription'
+    | 'security';
   title: string;
   body: string;
   read: boolean;

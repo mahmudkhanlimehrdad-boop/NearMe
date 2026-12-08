@@ -1,17 +1,38 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Compass, LayoutGrid, MapPin, Pause, Radar, RefreshCw, Shield, User } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  CheckCircle2,
+  Compass,
+  LayoutGrid,
+  MapPin,
+  Pause,
+  Radar,
+  RefreshCw,
+  RotateCcw,
+  Shield,
+  User,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { NearbyCandidate } from '../../types/nearme';
+import type { NearbyCandidate, UserProfile } from '../../types/nearme';
 import { useApp } from '../../contexts/AppContext';
 import { AppShell } from '../../components/AppShell';
 import { ProfileCard } from '../../components/ProfileCard';
+import { IcebreakerModal } from '../../components/IcebreakerModal';
 import {
   disableNearbyLocation,
   searchNearbyProfiles,
   updateNearbyLocation,
 } from '../../services/discoveryService';
-import { recordInteraction } from '../../services/matchService';
+import {
+  acceptFriendRequest,
+  cancelFriendRequest,
+  getPeerRelationshipState,
+  getRelationshipSnapshot,
+  recordInteraction,
+  sendFriendRequest,
+  toggleSaveProfile,
+  type RelationshipSnapshot,
+} from '../../services/matchService';
 import {
   deterministicRadarPosition,
   formatApproxDistance,
@@ -24,6 +45,7 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
   initialMode = 'cards',
 }) => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { profile, preferences, setMatchCelebration, refreshUserData } = useApp();
 
   const [mode, setMode] = useState<'cards' | 'radar'>(initialMode);
@@ -33,8 +55,13 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
   const [permissionError, setPermissionError] = useState('');
   const [loading, setLoading] = useState(false);
   const [candidates, setCandidates] = useState<NearbyCandidate[]>([]);
+  const [relationships, setRelationships] = useState<RelationshipSnapshot | null>(null);
   const [selectedRadarCandidate, setSelectedRadarCandidate] = useState<NearbyCandidate | null>(null);
   const [actingUid, setActingUid] = useState<string | null>(null);
+  const [lastPassed, setLastPassed] = useState<NearbyCandidate | null>(null);
+  const [icebreakerTarget, setIcebreakerTarget] = useState<UserProfile | null>(null);
+  const [sendingIcebreaker, setSendingIcebreaker] = useState(false);
+  const [feedbackToast, setFeedbackToast] = useState('');
 
   useEffect(() => {
     setMode(initialMode);
@@ -47,19 +74,36 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
     }
   }, [preferences]);
 
+  const showToast = useCallback((msg: string) => {
+    setFeedbackToast(msg);
+    window.setTimeout(() => {
+      setFeedbackToast((curr) => (curr === msg ? '' : curr));
+    }, 3500);
+  }, []);
+
+  const refreshRelationships = useCallback(async () => {
+    if (!profile) return;
+    const snap = await getRelationshipSnapshot(profile.uid);
+    setRelationships(snap);
+  }, [profile]);
+
   const runNearbySearch = useCallback(
     async (centerLat: number, centerLng: number, targetRadius: number) => {
       if (!profile) return;
       setLoading(true);
       try {
-        const res = await searchNearbyProfiles({
-          viewerProfile: profile,
-          viewerPrefs: preferences,
-          centerLat,
-          centerLng,
-          radiusKm: targetRadius,
-        });
+        const [res, relSnap] = await Promise.all([
+          searchNearbyProfiles({
+            viewerProfile: profile,
+            viewerPrefs: preferences,
+            centerLat,
+            centerLng,
+            radiusKm: targetRadius,
+          }),
+          getRelationshipSnapshot(profile.uid),
+        ]);
         setCandidates(res);
+        setRelationships(relSnap);
       } finally {
         setLoading(false);
       }
@@ -144,10 +188,27 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
         toUid: candidate.profile.uid,
         type,
       });
-      setCandidates((prev) => prev.filter((c) => c.profile.uid !== candidate.profile.uid));
-      if (selectedRadarCandidate?.profile.uid === candidate.profile.uid) {
-        setSelectedRadarCandidate(null);
+
+      if (type === 'pass') {
+        setLastPassed(candidate);
+        setCandidates((prev) => prev.filter((c) => c.profile.uid !== candidate.profile.uid));
+        if (selectedRadarCandidate?.profile.uid === candidate.profile.uid) {
+          setSelectedRadarCandidate(null);
+        }
+      } else {
+        setRelationships((prev) =>
+          prev
+            ? {
+                ...prev,
+                sentLikesByPeer: { ...prev.sentLikesByPeer, [candidate.profile.uid]: type },
+                ...(res.matched && res.matchId
+                  ? { matchesByPeer: { ...prev.matchesByPeer, [candidate.profile.uid]: res.matchId } }
+                  : {}),
+              }
+            : prev
+        );
       }
+
       if (res.matched && res.matchId) {
         setMatchCelebration({
           matchId: res.matchId,
@@ -158,6 +219,86 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
     } finally {
       setActingUid(null);
     }
+  };
+
+  const handleFriendRequest = async (target: UserProfile, introMessage?: string) => {
+    if (!profile) return;
+    setActingUid(target.uid);
+    try {
+      const res = await sendFriendRequest({
+        fromUid: profile.uid,
+        fromName: profile.displayName,
+        fromPhotoUrl: profile.mainPhotoUrl,
+        toUid: target.uid,
+        introMessage,
+      });
+      await refreshRelationships();
+      if (res.status === 'matched' && res.matchId) {
+        if (introMessage) {
+          navigate(`/messages/${res.matchId}`);
+        } else {
+          setMatchCelebration({
+            matchId: res.matchId,
+            peerName: target.displayName,
+            peerPhoto: target.mainPhotoUrl,
+          });
+        }
+      } else {
+        showToast(
+          introMessage
+            ? t('card.messageRequestSentToast', { name: target.displayName })
+            : t('card.friendRequestSentToast', { name: target.displayName })
+        );
+      }
+    } finally {
+      setActingUid(null);
+    }
+  };
+
+  const handleAcceptFriendRequest = async (target: UserProfile) => {
+    if (!profile) return;
+    setActingUid(target.uid);
+    try {
+      const res = await acceptFriendRequest({
+        currentUid: profile.uid,
+        currentName: profile.displayName,
+        requesterUid: target.uid,
+      });
+      await refreshRelationships();
+      setMatchCelebration({
+        matchId: res.matchId,
+        peerName: target.displayName,
+        peerPhoto: target.mainPhotoUrl,
+      });
+    } finally {
+      setActingUid(null);
+    }
+  };
+
+  const handleCancelFriendRequest = async (target: UserProfile) => {
+    if (!profile) return;
+    setActingUid(target.uid);
+    try {
+      await cancelFriendRequest(profile.uid, target.uid);
+      await refreshRelationships();
+      showToast(t('card.requestCanceledToast'));
+    } finally {
+      setActingUid(null);
+    }
+  };
+
+  const handleToggleSave = async (target: UserProfile) => {
+    if (!profile) return;
+    const saved = await toggleSaveProfile(profile.uid, target.uid);
+    setRelationships((prev) =>
+      prev
+        ? {
+            ...prev,
+            savedUids: { ...prev.savedUids, [target.uid]: saved },
+          }
+        : prev
+    );
+    showToast(saved ? t('card.savedToast') : t('card.unsavedToast'));
   };
 
   const expansionSuggestions = getNextRadiusSuggestions(radiusKm);
@@ -271,8 +412,40 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
           />
         </div>
 
+        {(feedbackToast || lastPassed) && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#171C28] border border-white/10 px-4 py-3 text-xs text-white">
+            <span className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#35C98A] shrink-0" />
+              <span>
+                {feedbackToast ||
+                  t('discover.passedNotice', { name: lastPassed?.profile.displayName })}
+              </span>
+            </span>
+            {lastPassed && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCandidates((prev) =>
+                    prev.some((c) => c.profile.uid === lastPassed.profile.uid)
+                      ? prev
+                      : [lastPassed, ...prev]
+                  );
+                  setLastPassed(null);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 font-semibold"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{t('discover.undoPass')}</span>
+              </button>
+            )}
+          </div>
+        )}
+
         {permissionError && (
-          <div role="alert" className="p-4 rounded-2xl bg-[#F2B749]/15 border border-[#F2B749]/30 text-sm text-[#F2B749] flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="alert"
+            className="p-4 rounded-2xl bg-[#F2B749]/15 border border-[#F2B749]/30 text-sm text-[#F2B749] flex flex-wrap items-center justify-between gap-3"
+          >
             <span>{permissionError}</span>
             <Link to="/discover" className="font-semibold underline">
               {t('nav.discover')}
@@ -311,7 +484,7 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
           </div>
         ) : (
           <>
-            {/* Smart Radius Expansion Suggestion (never expands automatically) */}
+            {/* Smart Radius Expansion Suggestion */}
             {!loading && candidates.length < 3 && expansionSuggestions.length > 0 && (
               <div className="rounded-2xl bg-[#9B7BFF]/10 border border-[#9B7BFF]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p className="text-xs sm:text-sm text-slate-800 dark:text-white">
@@ -358,10 +531,16 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
                     profile={item.profile}
                     distanceKm={item.distanceKm}
                     compatibility={item.compatibility}
+                    relationship={getPeerRelationshipState(relationships, item.profile.uid)}
                     actionDisabled={actingUid === item.profile.uid}
                     onPass={() => handleAction(item, 'pass')}
                     onSuperLike={() => handleAction(item, 'superlike')}
                     onLike={() => handleAction(item, 'like')}
+                    onFriendRequest={() => handleFriendRequest(item.profile)}
+                    onAcceptFriendRequest={() => handleAcceptFriendRequest(item.profile)}
+                    onCancelFriendRequest={() => handleCancelFriendRequest(item.profile)}
+                    onSendMessage={() => setIcebreakerTarget(item.profile)}
+                    onToggleSave={() => handleToggleSave(item.profile)}
                   />
                 ))}
               </div>
@@ -370,12 +549,10 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                 <div className="lg:col-span-2 rounded-3xl bg-[#101420] border border-white/10 p-6 flex flex-col items-center space-y-4">
                   <div className="relative w-full max-w-[420px] aspect-square rounded-full border border-white/10 bg-[#0D1018] overflow-hidden">
-                    {/* Concentric Distance Rings */}
                     <div className="absolute inset-[15%] rounded-full border border-white/10 pointer-events-none" />
                     <div className="absolute inset-[32%] rounded-full border border-white/10 pointer-events-none" />
                     <div className="absolute inset-[48%] rounded-full border border-white/15 pointer-events-none" />
 
-                    {/* Radar Sweep */}
                     <div
                       className="absolute inset-0 rounded-full animate-radar-sweep pointer-events-none"
                       style={{
@@ -384,7 +561,6 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
                       }}
                     />
 
-                    {/* Center self avatar */}
                     <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full border-2 border-[#FF5277] bg-[#171C28] overflow-hidden flex items-center justify-center z-10">
                       {profile?.mainPhotoUrl ? (
                         <img
@@ -397,7 +573,6 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
                       )}
                     </div>
 
-                    {/* Real Nearby Candidates positioned deterministically */}
                     {candidates.map((cand) => {
                       const pos = deterministicRadarPosition(
                         cand.profile.uid,
@@ -445,22 +620,51 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
                       profile={selectedRadarCandidate.profile}
                       distanceKm={selectedRadarCandidate.distanceKm}
                       compatibility={selectedRadarCandidate.compatibility}
+                      relationship={getPeerRelationshipState(
+                        relationships,
+                        selectedRadarCandidate.profile.uid
+                      )}
                       actionDisabled={actingUid === selectedRadarCandidate.profile.uid}
                       onPass={() => handleAction(selectedRadarCandidate, 'pass')}
                       onSuperLike={() => handleAction(selectedRadarCandidate, 'superlike')}
                       onLike={() => handleAction(selectedRadarCandidate, 'like')}
+                      onFriendRequest={() => handleFriendRequest(selectedRadarCandidate.profile)}
+                      onAcceptFriendRequest={() =>
+                        handleAcceptFriendRequest(selectedRadarCandidate.profile)
+                      }
+                      onCancelFriendRequest={() =>
+                        handleCancelFriendRequest(selectedRadarCandidate.profile)
+                      }
+                      onSendMessage={() => setIcebreakerTarget(selectedRadarCandidate.profile)}
+                      onToggleSave={() => handleToggleSave(selectedRadarCandidate.profile)}
                     />
                   ) : (
                     <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 text-center text-sm text-slate-500 dark:text-[#A7AFBF]">
-                      {candidates.length > 0
-                        ? t('nearby.viewProfile')
-                        : t('nearby.emptyTitle')}
+                      {candidates.length > 0 ? t('nearby.viewProfile') : t('nearby.emptyTitle')}
                     </div>
                   )}
                 </div>
               </div>
             )}
           </>
+        )}
+
+        {icebreakerTarget && (
+          <IcebreakerModal
+            target={icebreakerTarget}
+            isMatched={Boolean(relationships?.matchesByPeer[icebreakerTarget.uid])}
+            sending={sendingIcebreaker}
+            onClose={() => setIcebreakerTarget(null)}
+            onSend={async (msg) => {
+              setSendingIcebreaker(true);
+              try {
+                await handleFriendRequest(icebreakerTarget, msg);
+                setIcebreakerTarget(null);
+              } finally {
+                setSendingIcebreaker(false);
+              }
+            }}
+          />
         )}
       </div>
     </AppShell>

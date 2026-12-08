@@ -13,8 +13,10 @@
    - `public` photos (`visibility == 'public'`) are readable by signed-in non-blocked users when `moderationStatus != 'rejected'`.
 5. **18+ Age Enforcement**: `profiles/{uid}` and `users/{uid}` require `age >= 18` and `ageConfirmed18Plus == true` on creation and update.
 6. **Privilege Escalation Prevention**: Users cannot set `role` to `'admin'`/`'moderator'`, cannot set `membershipTier` to `'vip'`, and cannot set `verificationStatus` to `'verified'` on their own documents.
-7. **Match & Messaging Integrity**: A `MatchRecord` requires deterministic `matchId` (`minUid_maxUid`), two distinct UIDs, and `status == 'active'` on creation; only participants (`userA` or `userB`) can read or message inside `conversations/{conversationId}/messages`, and blocked users cannot message.
+7. **Match & Messaging Integrity**: A `MatchRecord` requires deterministic `matchId` (`minUid_maxUid`), two distinct UIDs, and `status == 'active'` on creation; only participants (`userA` or `userB`) can read or message inside `conversations/{conversationId}/messages`, and blocked users cannot message. A match is created only when mutual likes exist OR an accepted `friend_requests` record exists between the two users.
 8. **Immutable Audit Logs**: `audit_logs` are append-only by admins (`allow update, delete: if false;`).
+9. **Friend Requests Integrity**: `friend_requests/{fromUid}_{toUid}` is readable only by `fromUid`, `toUid`, or admin. Only `fromUid` can create (`status == 'pending'`); only `toUid` can accept/decline a pending request. Blocked users cannot send requests.
+10. **Saved Profiles Isolation**: `saved_profiles/{ownerUid}_{targetUid}` is readable and writable strictly by `ownerUid`.
 
 ## 2. "Dirty Dozen" Adversarial Payloads (Must Return PERMISSION_DENIED)
 1. **Unauthenticated Profile Read**: Unauthenticated `get(/profiles/userA)` -> DENIED.
@@ -29,3 +31,5 @@
 10. **ID Poisoning**: Creating `/profiles/userA/photos/<1500-char-id>` -> DENIED (`isValidId` <= 128 chars).
 11. **Timestamp Spoofing**: Creating `/likes/userA_userB` with backdated `createdAt` (`!= request.time`) -> DENIED (`request.time` check).
 12. **Audit Log Tampering**: Admin or user attempting `update` or `delete` on `/audit_logs/log1` -> DENIED.
+13. **Friend Request Forgery / Self-Accept**: `userA` creating `friend_requests/userA_userB` with `status: "accepted"` or updating own request to `accepted` -> DENIED.
+14. **Cross-User Saved Profile Read**: `userB` reading `saved_profiles/userA_userC` -> DENIED (`ownerUid == request.auth.uid` required).
