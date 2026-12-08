@@ -182,6 +182,9 @@ export const fa = {
     incomingRequestsTitle: 'پیام‌ها و درخواست‌های جدید',
     acceptAndChat: 'پذیرش و گفتگو',
     pendingRequestHint: 'برای شروع گفتگو این درخواست را بپذیرید',
+    readyToChatMatches: 'تطابق‌های آماده گفتگو',
+    startNewChatHint: 'شروع گفتگوی جدید',
+    conversationCleared: 'پیام‌ها پاک شدند. هر زمان می‌توانید دوباره گفتگو را شروع کنید.',
   },
   card: {
     matchedBadge: 'دوست / تطابق',

@@ -177,6 +177,9 @@ export const zhTW = {
     incomingRequestsTitle: '收到的訊息與好友請求',
     acceptAndChat: '接受並聊天',
     pendingRequestHint: '接受此請求即可開始即時聊天',
+    readyToChatMatches: '可開始聊天的好友/配對',
+    startNewChatHint: '發起新對話',
+    conversationCleared: '訊息已清空，您隨時可以重新開始聊天。',
   },
   card: {
     matchedBadge: '好友 / 已配對',

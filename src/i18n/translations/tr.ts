@@ -178,6 +178,9 @@ export const tr = {
     incomingRequestsTitle: 'Gelen Mesaj ve Arkadaşlık İstekleri',
     acceptAndChat: 'Kabul Et ve Sohbet Et',
     pendingRequestHint: 'Canlı sohbete başlamak için bu isteği kabul edin',
+    readyToChatMatches: 'Sohbete Hazır Eşleşmeler',
+    startNewChatHint: 'Yeni sohbet başlat',
+    conversationCleared: 'Mesajlar silindi. İstediğiniz zaman yeniden sohbet başlatabilirsiniz.',
   },
   card: {
     matchedBadge: 'Arkadaş / Eşleşme',

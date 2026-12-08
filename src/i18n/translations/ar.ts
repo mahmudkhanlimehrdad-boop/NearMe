@@ -178,6 +178,9 @@ export const ar = {
     incomingRequestsTitle: 'الرسائل وطلبات الصداقة الواردة',
     acceptAndChat: 'قبول ومحادثة',
     pendingRequestHint: 'اقبل الطلب لبدء المحادثة المباشرة',
+    readyToChatMatches: 'تطابقات جاهزة للمحادثة',
+    startNewChatHint: 'ابدأ محادثة جديدة',
+    conversationCleared: 'تم مسح الرسائل. يمكنك بدء المحادثة مجدداً في أي وقت.',
   },
   card: {
     matchedBadge: 'صديق / تطابق',

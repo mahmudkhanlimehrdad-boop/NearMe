@@ -6,6 +6,7 @@ import {
   Ban,
   Check,
   CheckCheck,
+  CheckCircle2,
   Flag,
   ImagePlus,
   MessageCircle,
@@ -23,14 +24,15 @@ import type {
   ChatMessage,
   Conversation,
   FriendRequestRecord,
+  MatchRecord,
   UserProfile,
 } from '../../types/nearme';
 import { useApp } from '../../contexts/AppContext';
 import { AppShell } from '../../components/AppShell';
 import {
   deleteConversation,
+  ensureConversation,
   fetchConversationPeer,
-  getConversationById,
   markConversationRead,
   sendChatMessage,
   setTypingStatus,
@@ -41,6 +43,7 @@ import {
   acceptFriendRequest,
   blockUser,
   declineFriendRequest,
+  getActiveMatchesWithProfiles,
   getIncomingFriendRequestsWithProfiles,
   getPairFriendIntroNote,
   submitReport,
@@ -57,6 +60,10 @@ export const MessagesPage: React.FC = () => {
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [directConv, setDirectConv] = useState<Conversation | null>(null);
+  const [loadingConv, setLoadingConv] = useState(false);
+  const [activeMatches, setActiveMatches] = useState<
+    Array<{ match: MatchRecord; profile: UserProfile }>
+  >([]);
   const [incomingReqs, setIncomingReqs] = useState<
     Array<{ request: FriendRequestRecord; profile: UserProfile }>
   >([]);
@@ -71,9 +78,17 @@ export const MessagesPage: React.FC = () => {
   const [reportReason, setReportReason] = useState('Inappropriate behavior');
   const [introNote, setIntroNote] = useState<{ senderUid: string; text: string } | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
+  const [toastMsg, setToastMsg] = useState('');
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const typingTimeoutRef = useRef<number | null>(null);
+  const toastTimeoutRef = useRef<number | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    if (toastTimeoutRef.current) window.clearTimeout(toastTimeoutRef.current);
+    toastTimeoutRef.current = window.setTimeout(() => setToastMsg(''), 4000);
+  };
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -83,8 +98,18 @@ export const MessagesPage: React.FC = () => {
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      if (toastTimeoutRef.current) window.clearTimeout(toastTimeoutRef.current);
     };
   }, []);
+
+  const refreshSidebarLists = async (uid: string) => {
+    const [reqs, matches] = await Promise.all([
+      getIncomingFriendRequestsWithProfiles(uid).catch(() => []),
+      getActiveMatchesWithProfiles(uid).catch(() => []),
+    ]);
+    setIncomingReqs(reqs);
+    setActiveMatches(matches);
+  };
 
   useEffect(() => {
     if (!firebaseUser) return;
@@ -102,9 +127,7 @@ export const MessagesPage: React.FC = () => {
       },
       () => setErrorMsg(t('errors.actionFailed'))
     );
-    void getIncomingFriendRequestsWithProfiles(firebaseUser.uid)
-      .then(setIncomingReqs)
-      .catch(() => {});
+    void refreshSidebarLists(firebaseUser.uid);
     return () => unsub();
   }, [firebaseUser]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -112,20 +135,31 @@ export const MessagesPage: React.FC = () => {
   const activeConv =
     matchedConv || (directConv?.conversationId === conversationId ? directConv : null);
   const activePeer = activeConv ? peers[activeConv.conversationId] : null;
+  const readyMatches = activeMatches.filter(
+    (m) => !conversations.some((c) => c.conversationId === m.match.matchId)
+  );
 
   useEffect(() => {
     if (!conversationId || !firebaseUser || matchedConv) {
-      if (matchedConv) setDirectConv(null);
+      if (matchedConv || !conversationId) {
+        setDirectConv(null);
+        setLoadingConv(false);
+      }
       return;
     }
     let active = true;
-    void getConversationById(conversationId).then((fetched) => {
-      if (!active || !fetched) return;
-      setDirectConv(fetched);
-      void fetchConversationPeer(fetched, firebaseUser.uid).then((p) => {
-        if (active) setPeers((prev) => ({ ...prev, [fetched.conversationId]: p }));
+    setLoadingConv(true);
+    void ensureConversation(conversationId, firebaseUser.uid)
+      .then((fetched) => {
+        if (!active || !fetched) return;
+        setDirectConv(fetched);
+        void fetchConversationPeer(fetched, firebaseUser.uid).then((p) => {
+          if (active) setPeers((prev) => ({ ...prev, [fetched.conversationId]: p }));
+        });
+      })
+      .finally(() => {
+        if (active) setLoadingConv(false);
       });
-    });
     return () => {
       active = false;
     };
@@ -224,6 +258,7 @@ export const MessagesPage: React.FC = () => {
         requesterUid: peer.uid,
       });
       setIncomingReqs((prev) => prev.filter((item) => item.profile.uid !== peer.uid));
+      void refreshSidebarLists(profile.uid);
       navigate(`/messages/${res.matchId}`);
     } catch {
       setErrorMsg(t('errors.actionFailed'));
@@ -250,6 +285,10 @@ export const MessagesPage: React.FC = () => {
     if (!activeConv || !firebaseUser || !activePeer) return;
     try {
       await unmatchUser(firebaseUser.uid, activePeer.uid);
+      setDirectConv(null);
+      setMessages([]);
+      setIntroNote(null);
+      await refreshSidebarLists(firebaseUser.uid);
       navigate('/messages');
     } catch {
       setErrorMsg(t('errors.actionFailed'));
@@ -260,6 +299,10 @@ export const MessagesPage: React.FC = () => {
     if (!activeConv || !firebaseUser || !activePeer) return;
     try {
       await blockUser(firebaseUser.uid, activePeer.uid);
+      setDirectConv(null);
+      setMessages([]);
+      setIntroNote(null);
+      await refreshSidebarLists(firebaseUser.uid);
       navigate('/messages');
     } catch {
       setErrorMsg(t('errors.actionFailed'));
@@ -267,9 +310,14 @@ export const MessagesPage: React.FC = () => {
   };
 
   const handleDeleteConv = async () => {
-    if (!activeConv) return;
+    if (!activeConv || !firebaseUser) return;
     try {
       await deleteConversation(activeConv.conversationId);
+      setDirectConv(null);
+      setMessages([]);
+      setIntroNote(null);
+      await refreshSidebarLists(firebaseUser.uid);
+      showToast(t('messages.conversationCleared'));
       navigate('/messages');
     } catch {
       setErrorMsg(t('errors.actionFailed'));
@@ -328,11 +376,31 @@ export const MessagesPage: React.FC = () => {
           </div>
         )}
 
+        {toastMsg && (
+          <div
+            role="status"
+            className="mb-4 p-3 rounded-xl bg-[#35C98A]/15 border border-[#35C98A]/30 text-xs text-[#35C98A] flex items-center justify-between gap-2"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span className="break-words">{toastMsg}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setToastMsg('')}
+              aria-label={t('common.close')}
+              className="p-1 rounded-lg hover:bg-[#35C98A]/20 shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 min-h-[70vh]">
           {/* Conversation List */}
           <aside
-            className={`rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 overflow-hidden flex-col ${
-              activeConv ? 'hidden md:flex' : 'flex'
+            className={`min-w-0 rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 overflow-hidden flex-col ${
+              activeConv || (loadingConv && conversationId) ? 'hidden md:flex' : 'flex'
             }`}
           >
             <div className="p-4 border-b border-slate-200 dark:border-white/10">
@@ -402,7 +470,7 @@ export const MessagesPage: React.FC = () => {
                 </div>
               )}
 
-              {conversations.length === 0 && incomingReqs.length === 0 ? (
+              {conversations.length === 0 && incomingReqs.length === 0 && readyMatches.length === 0 ? (
                 <div className="p-8 text-center space-y-2">
                   <MessageCircle className="w-8 h-8 text-[#A7AFBF] mx-auto" />
                   <p className="text-sm font-semibold">{t('messages.emptyConversations')}</p>
@@ -411,69 +479,118 @@ export const MessagesPage: React.FC = () => {
                   </p>
                 </div>
               ) : (
-                conversations.map((conv) => {
-                  const peer = peers[conv.conversationId];
-                  const unread =
-                    firebaseUser?.uid === conv.userA ? conv.unreadA || 0 : conv.unreadB || 0;
-                  const active = conv.conversationId === activeConv?.conversationId;
-                  return (
-                    <Link
-                      key={conv.conversationId}
-                      to={`/messages/${conv.conversationId}`}
-                      className={`p-3.5 flex items-center gap-3 transition-colors ${
-                        active
-                          ? 'bg-[#FF5277]/10'
-                          : 'hover:bg-slate-50 dark:hover:bg-white/5'
-                      }`}
-                    >
-                      <div className="w-11 h-11 rounded-full bg-[#202737] overflow-hidden flex items-center justify-center shrink-0">
-                        {peer?.mainPhotoUrl ? (
-                          <img
-                            src={peer.mainPhotoUrl}
-                            alt={peer.displayName}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <User className="w-5 h-5 text-[#A7AFBF]" />
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-sm font-semibold truncate">
-                            {peer?.displayName || t('common.loading')}
-                          </p>
-                          {unread > 0 && (
-                            <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF5277] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
-                              {unread}
-                            </span>
+                <>
+                  {conversations.map((conv) => {
+                    const peer = peers[conv.conversationId];
+                    const unread =
+                      firebaseUser?.uid === conv.userA ? conv.unreadA || 0 : conv.unreadB || 0;
+                    const active = conv.conversationId === activeConv?.conversationId;
+                    return (
+                      <Link
+                        key={conv.conversationId}
+                        to={`/messages/${conv.conversationId}`}
+                        className={`p-3.5 flex items-center gap-3 transition-colors ${
+                          active
+                            ? 'bg-[#FF5277]/10'
+                            : 'hover:bg-slate-50 dark:hover:bg-white/5'
+                        }`}
+                      >
+                        <div className="w-11 h-11 rounded-full bg-[#202737] overflow-hidden flex items-center justify-center shrink-0">
+                          {peer?.mainPhotoUrl ? (
+                            <img
+                              src={peer.mainPhotoUrl}
+                              alt={peer.displayName}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <User className="w-5 h-5 text-[#A7AFBF]" />
                           )}
                         </div>
-                        <p className="text-xs text-slate-500 dark:text-[#A7AFBF] truncate">
-                          {conv.lastMessagePreview || t('messages.emptyThread')}
-                        </p>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-sm font-semibold truncate">
+                              {peer?.displayName || t('common.loading')}
+                            </p>
+                            {unread > 0 && (
+                              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF5277] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                                {unread}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-500 dark:text-[#A7AFBF] truncate">
+                            {conv.lastMessagePreview || t('messages.emptyThread')}
+                          </p>
+                        </div>
+                      </Link>
+                    );
+                  })}
+
+                  {readyMatches.length > 0 && (
+                    <div className="p-3 space-y-2">
+                      <p className="text-[11px] font-bold text-[#35C98A] flex items-center gap-1.5 px-1">
+                        <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {t('messages.readyToChatMatches')} ({readyMatches.length})
+                        </span>
+                      </p>
+                      <div className="space-y-1.5">
+                        {readyMatches.map(({ match, profile: peer }) => (
+                          <Link
+                            key={match.matchId}
+                            to={`/messages/${match.matchId}`}
+                            className={`p-2.5 rounded-2xl flex items-center gap-3 transition-colors ${
+                              match.matchId === conversationId
+                                ? 'bg-[#FF5277]/10'
+                                : 'hover:bg-slate-50 dark:hover:bg-white/5'
+                            }`}
+                          >
+                            <div className="w-10 h-10 rounded-full bg-[#202737] overflow-hidden flex items-center justify-center shrink-0">
+                              {peer.mainPhotoUrl ? (
+                                <img
+                                  src={peer.mainPhotoUrl}
+                                  alt={peer.displayName}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <User className="w-4 h-4 text-[#A7AFBF]" />
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-bold truncate">
+                                {peer.displayName}, {peer.age}
+                              </p>
+                              <p className="text-[11px] text-[#FF5277] truncate">
+                                {t('messages.startNewChatHint')}
+                              </p>
+                            </div>
+                            <MessageCircle className="w-4 h-4 text-[#FF5277] shrink-0" />
+                          </Link>
+                        ))}
                       </div>
-                    </Link>
-                  );
-                })
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </aside>
 
           {/* Chat Thread */}
           <section
-            className={`md:col-span-2 rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 overflow-hidden flex-col ${
-              activeConv ? 'flex' : 'hidden md:flex'
+            className={`min-w-0 md:col-span-2 rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 overflow-hidden flex-col ${
+              activeConv || (loadingConv && conversationId) ? 'flex' : 'hidden md:flex'
             }`}
           >
             {!activeConv ? (
               <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-500 dark:text-[#A7AFBF] space-y-2">
                 <MessageCircle className="w-10 h-10 opacity-50" />
-                <p className="text-sm">{t('messages.selectPrompt')}</p>
+                <p className="text-sm">
+                  {loadingConv && conversationId ? t('common.loading') : t('messages.selectPrompt')}
+                </p>
               </div>
             ) : (
               <>
                 {/* Thread Header */}
-                <div className="p-4 border-b border-slate-200 dark:border-white/10 flex items-center justify-between gap-3">
+                <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-white/10 flex items-center justify-between gap-2 min-w-0">
                   <div className="flex items-center gap-2 min-w-0">
                     <Link
                       to="/messages"
@@ -644,19 +761,19 @@ export const MessagesPage: React.FC = () => {
                 {/* Input Bar */}
                 <form
                   onSubmit={handleSend}
-                  className="p-3 border-t border-slate-200 dark:border-white/10 flex items-center gap-2"
+                  className="p-2.5 sm:p-3 border-t border-slate-200 dark:border-white/10 flex items-center gap-1.5 sm:gap-2 min-w-0"
                 >
                   <button
                     type="button"
                     onClick={() => setShowEmojis((v) => !v)}
-                    className="p-2.5 rounded-xl text-slate-500 dark:text-[#A7AFBF] hover:bg-slate-100 dark:hover:bg-white/5"
+                    className="shrink-0 p-2 sm:p-2.5 rounded-xl text-slate-500 dark:text-[#A7AFBF] hover:bg-slate-100 dark:hover:bg-white/5"
                     aria-label="Emoji"
                   >
                     <Smile className="w-5 h-5" />
                   </button>
 
                   <label
-                    className="p-2.5 rounded-xl text-slate-500 dark:text-[#A7AFBF] hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer"
+                    className="shrink-0 p-2 sm:p-2.5 rounded-xl text-slate-500 dark:text-[#A7AFBF] hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer"
                     aria-label={t('messages.attachImage')}
                   >
                     <ImagePlus className="w-5 h-5" />
@@ -675,13 +792,14 @@ export const MessagesPage: React.FC = () => {
                     onChange={(e) => handleTyping(e.target.value)}
                     placeholder={t('messages.typePlaceholder')}
                     disabled={!isOnline || sending}
-                    className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5277]"
+                    className="flex-1 min-w-0 px-3 sm:px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5277]"
                   />
 
                   <button
                     type="submit"
                     disabled={!isOnline || sending || !text.trim()}
-                    className="px-4 py-2.5 rounded-xl bg-[#FF5277] text-white text-xs font-semibold hover:bg-[#FF5277]/90 disabled:opacity-50 inline-flex items-center gap-1.5"
+                    aria-label={t('messages.send')}
+                    className="shrink-0 px-3 sm:px-4 py-2.5 rounded-xl bg-[#FF5277] text-white text-xs font-semibold hover:bg-[#FF5277]/90 disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
                   >
                     <Send className="w-4 h-4 rtl:rotate-180" />
                     <span className="hidden sm:inline">{t('messages.send')}</span>

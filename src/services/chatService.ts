@@ -8,13 +8,14 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import type { ChatMessage, Conversation, UserProfile } from '../types/nearme';
+import type { ChatMessage, Conversation, MatchRecord, UserProfile } from '../types/nearme';
 import { sanitizeText } from '../utils/validation';
 import { db, handleFirestoreError, OperationType, storage } from './firebase';
 
@@ -99,6 +100,64 @@ export async function getConversationById(conversationId: string): Promise<Conve
   }
 }
 
+export async function ensureConversation(
+  conversationId: string,
+  viewerUid: string
+): Promise<Conversation | null> {
+  const convRef = doc(db, 'conversations', conversationId);
+  try {
+    const convSnap = await getDoc(convRef);
+    if (convSnap.exists()) {
+      return convSnap.data() as Conversation;
+    }
+
+    const matchSnap = await getDoc(doc(db, 'matches', conversationId));
+    if (!matchSnap.exists()) return null;
+    const match = matchSnap.data() as MatchRecord;
+    if (match.status !== 'active') return null;
+    if (match.userA !== viewerUid && match.userB !== viewerUid) return null;
+
+    try {
+      await setDoc(convRef, {
+        conversationId,
+        matchId: conversationId,
+        userA: match.userA,
+        userB: match.userB,
+        lastMessagePreview: '',
+        unreadA: 0,
+        unreadB: 0,
+        typingA: false,
+        typingB: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch {
+      // Handle race condition if peer created the conversation concurrently
+    }
+
+    const createdSnap = await getDoc(convRef);
+    if (createdSnap.exists()) {
+      return createdSnap.data() as Conversation;
+    }
+
+    return {
+      conversationId,
+      matchId: conversationId,
+      userA: match.userA,
+      userB: match.userB,
+      lastMessagePreview: '',
+      unreadA: 0,
+      unreadB: 0,
+      typingA: false,
+      typingB: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function sendChatMessage(params: {
   conversation: Conversation;
   senderUid: string;
@@ -127,11 +186,19 @@ export async function sendChatMessage(params: {
     imageUrl = await getDownloadURL(fileRef);
   }
 
-  const messageId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const convRef = doc(db, 'conversations', conversation.conversationId);
+  const convSnap = await getDoc(convRef).catch(() => null);
   const isSenderA = conversation.userA === senderUid;
-  const nextUnreadA = isSenderA ? conversation.unreadA || 0 : (conversation.unreadA || 0) + 1;
-  const nextUnreadB = isSenderA ? (conversation.unreadB || 0) + 1 : conversation.unreadB || 0;
+  const preview = (cleanText || '📷 Image').slice(0, 200);
 
+  if (!convSnap?.exists()) {
+    const matchSnap = await getDoc(doc(db, 'matches', conversation.conversationId)).catch(() => null);
+    if (!matchSnap?.exists() || (matchSnap.data() as MatchRecord).status !== 'active') {
+      throw new Error('errors.messageFailed');
+    }
+  }
+
+  const messageId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const batch = writeBatch(db);
   batch.set(doc(db, 'conversations', conversation.conversationId, 'messages', messageId), {
     messageId,
@@ -144,14 +211,34 @@ export async function sendChatMessage(params: {
     createdAt: serverTimestamp(),
   });
 
-  batch.update(doc(db, 'conversations', conversation.conversationId), {
-    lastMessagePreview: (cleanText || '📷 Image').slice(0, 200),
-    lastSenderUid: senderUid,
-    unreadA: nextUnreadA,
-    unreadB: nextUnreadB,
-    ...(isSenderA ? { typingA: false } : { typingB: false }),
-    updatedAt: serverTimestamp(),
-  });
+  if (convSnap?.exists()) {
+    const existingConv = convSnap.data() as Conversation;
+    const nextUnreadA = isSenderA ? existingConv.unreadA || 0 : (existingConv.unreadA || 0) + 1;
+    const nextUnreadB = isSenderA ? (existingConv.unreadB || 0) + 1 : existingConv.unreadB || 0;
+    batch.update(convRef, {
+      lastMessagePreview: preview,
+      lastSenderUid: senderUid,
+      unreadA: nextUnreadA,
+      unreadB: nextUnreadB,
+      ...(isSenderA ? { typingA: false } : { typingB: false }),
+      updatedAt: serverTimestamp(),
+    });
+  } else {
+    batch.set(convRef, {
+      conversationId: conversation.conversationId,
+      matchId: conversation.conversationId,
+      userA: conversation.userA,
+      userB: conversation.userB,
+      lastMessagePreview: preview,
+      lastSenderUid: senderUid,
+      unreadA: isSenderA ? 0 : 1,
+      unreadB: isSenderA ? 1 : 0,
+      typingA: false,
+      typingB: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
 
   const safeSenderName = sanitizeText(senderName || 'NearMe Member', 60) || 'NearMe Member';
   const notifId = `ntf_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -227,11 +314,46 @@ export async function setTypingStatus(
 
 export async function deleteConversation(conversationId: string): Promise<void> {
   try {
-    const msgs = await getDocs(collection(db, 'conversations', conversationId, 'messages'));
-    for (const m of msgs.docs) {
-      await deleteDoc(m.ref);
+    const convRef = doc(db, 'conversations', conversationId);
+    const convSnap = await getDoc(convRef).catch(() => null);
+    const convData = convSnap?.exists() ? (convSnap.data() as Conversation) : null;
+
+    let userA = convData?.userA;
+    let userB = convData?.userB;
+    if (!userA || !userB) {
+      const matchSnap = await getDoc(doc(db, 'matches', conversationId)).catch(() => null);
+      if (matchSnap?.exists()) {
+        const matchData = matchSnap.data() as MatchRecord;
+        userA = matchData.userA;
+        userB = matchData.userB;
+      }
     }
-    await deleteDoc(doc(db, 'conversations', conversationId));
+
+    if (convSnap?.exists()) {
+      const msgs = await getDocs(collection(db, 'conversations', conversationId, 'messages')).catch(
+        () => null
+      );
+      if (msgs) {
+        for (const m of msgs.docs) {
+          await deleteDoc(m.ref).catch(() => {});
+        }
+      }
+      await deleteDoc(convRef).catch(() => {});
+    }
+
+    if (userA && userB) {
+      for (const reqId of [`${userA}_${userB}`, `${userB}_${userA}`]) {
+        try {
+          const reqRef = doc(db, 'friend_requests', reqId);
+          const reqSnap = await getDoc(reqRef);
+          if (reqSnap.exists()) {
+            await deleteDoc(reqRef);
+          }
+        } catch {
+          // Ignore non-existent or inaccessible intro request doc
+        }
+      }
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `conversations/${conversationId}`);
   }

@@ -182,6 +182,9 @@ export const en = {
     incomingRequestsTitle: 'Incoming Message & Friend Requests',
     acceptAndChat: 'Accept & Chat',
     pendingRequestHint: 'Accept this request to start live chatting',
+    readyToChatMatches: 'Matches Ready to Chat',
+    startNewChatHint: 'Start a new conversation',
+    conversationCleared: 'Messages cleared. You can start chatting again anytime.',
   },
   card: {
     matchedBadge: 'Friend / Match',
