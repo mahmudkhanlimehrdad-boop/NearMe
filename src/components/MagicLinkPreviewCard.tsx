@@ -203,8 +203,16 @@ export const MagicLinkPreviewCard: React.FC<MagicLinkPreviewCardProps> = ({
         </button>
       </div>
 
-      <div className="flex items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-[#A7AFBF] pt-1">
-        <span>{t('auth.magicLink.spamHint')}</span>
+      <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3 text-[11px] text-amber-700 dark:text-amber-300 leading-relaxed space-y-1">
+        <p className="font-semibold">{t('auth.magicLink.spamHint')}</p>
+        <p className="opacity-90">
+          {isFa
+            ? 'فرستنده: firebaseapp.com با موضوع «Sign in to NearMe». در صورت مشاهده در هرزنامه، روی «گزارش کردن هرزنامه نبودن» بزنید تا ایمیل‌های بعدی مستقیم به صندوق ورودی بیایند.'
+            : 'Sender: firebaseapp.com with subject “Sign in to NearMe”. If found in Spam, click “Report not spam” so future links go straight to your inbox.'}
+        </p>
+      </div>
+
+      <div className="flex items-center justify-end gap-3 text-[11px] text-slate-500 dark:text-[#A7AFBF] pt-0.5">
         <button
           type="button"
           onClick={onChangeEmail}

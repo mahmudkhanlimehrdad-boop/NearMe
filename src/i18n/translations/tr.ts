@@ -78,7 +78,7 @@ export const tr = {
       sendLoginBtn: 'NearMe Giriş Bağlantısı Gönder',
       sentTitle: 'NearMe bağlantınız gönderildi!',
       sentDesc: '{{email}} adresine tek kullanımlık bir giriş bağlantısı gönderdik.',
-      previewBadge: 'NearMe E-posta Önizleme',
+      previewBadge: 'NearMe Bağlantısı',
       previewSubject: '✨ Kişisel NearMe giriş bağlantınız',
       previewBody: 'Şifre olmadan NearMe hesabınıza güvenle giriş yapmak için aşağıdaki düğmeye tıklayın.',
       previewCta: "NearMe'e Giriş Yap",

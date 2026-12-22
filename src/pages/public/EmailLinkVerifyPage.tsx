@@ -14,7 +14,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const EmailLinkVerifyPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { language, firebaseUser, account, completeMagicLinkSignIn } = useApp();
+  const { language, firebaseUser, account, authLoading, completeMagicLinkSignIn } = useApp();
   const isFa = language === 'fa';
 
   const [status, setStatus] = useState<'verifying' | 'needsEmail' | 'success' | 'error'>(
@@ -26,11 +26,11 @@ export const EmailLinkVerifyPage: React.FC = () => {
   const attemptedRef = useRef(false);
 
   useEffect(() => {
-    if (attemptedRef.current) return;
-    attemptedRef.current = true;
-
     const currentHref = window.location.href;
-    if (!isSignInWithEmailLink(auth, currentHref)) {
+    const hasMagicLink = isSignInWithEmailLink(auth, currentHref);
+
+    if (!hasMagicLink) {
+      if (authLoading) return;
       if (firebaseUser && account) {
         navigate(account.onboardingCompleted ? '/nearby' : '/onboarding', { replace: true });
         return;
@@ -39,6 +39,9 @@ export const EmailLinkVerifyPage: React.FC = () => {
       setErrorMessage(t('auth.magicLink.invalidLink'));
       return;
     }
+
+    if (attemptedRef.current) return;
+    attemptedRef.current = true;
 
     void completeMagicLinkSignIn(undefined, currentHref).then((res) => {
       if (res.ok && res.redirectTo) {
@@ -50,12 +53,19 @@ export const EmailLinkVerifyPage: React.FC = () => {
       }
       if (res.needsEmail) {
         setStatus('needsEmail');
+        if (res.error?.message) {
+          setErrorMessage(
+            isFa
+              ? 'لینک با ایمیل ذخیره‌شده در این مرورگر مطابقت نداشت. ایمیلی که لینک به آن ارسال شده را وارد کنید.'
+              : 'This link did not match the saved email in this browser. Please enter the email address it was sent to.'
+          );
+        }
         return;
       }
       setStatus('error');
       setErrorMessage(res.error?.message || t('auth.magicLink.invalidLink'));
     });
-  }, [account, completeMagicLinkSignIn, firebaseUser, navigate, t]);
+  }, [account, authLoading, completeMagicLinkSignIn, firebaseUser, isFa, navigate, t]);
 
   const handleConfirmEmail = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,8 +87,19 @@ export const EmailLinkVerifyPage: React.FC = () => {
         }, 900);
         return;
       }
-      setStatus('error');
-      setErrorMessage(res.error?.message || t('auth.magicLink.invalidLink'));
+      const errCode = res.error?.code;
+      if (errCode === 'auth/expired-action-code') {
+        setStatus('error');
+      } else {
+        // Keep the email confirmation input open so users can fix typos and retry.
+        setStatus('needsEmail');
+      }
+      setErrorMessage(
+        res.error?.message ||
+          (isFa
+            ? 'این ایمیل با لینک مطابقت ندارد یا لینک منقضی شده است.'
+            : 'This email does not match the link or the link has expired.')
+      );
     } finally {
       setSubmitting(false);
     }

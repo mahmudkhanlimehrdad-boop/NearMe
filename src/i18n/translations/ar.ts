@@ -78,7 +78,7 @@ export const ar = {
       sendLoginBtn: 'إرسال رابط الدخول NearMe',
       sentTitle: 'تم إرسال رابط NearMe!',
       sentDesc: 'أرسلنا رابط دخول لمرة واحدة إلى {{email}}. افتحه للدخول مباشرة.',
-      previewBadge: 'معاينة بريد NearMe',
+      previewBadge: 'رابط NearMe',
       previewSubject: '✨ رابط الدخول الخاص بك إلى NearMe',
       previewBody: 'اضغط على الزر أدناه للدخول الآمن إلى حساب NearMe بدون كلمة مرور.',
       previewCta: 'الدخول إلى NearMe',

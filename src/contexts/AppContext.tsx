@@ -304,6 +304,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const actionUrl = `${origin}/auth/email-link`;
 
       try {
+        auth.languageCode = languageRef.current || 'en';
         await sendSignInLinkToEmail(auth, normalizedEmail, {
           url: actionUrl,
           handleCodeInApp: true,
@@ -406,6 +407,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           undefined,
           'emailLink'
         );
+        // If we auto-used a cached email from localStorage and it didn't match the link,
+        // let the user type the exact email instead of dead-ending on an error screen.
+        if (
+          !emailOverride &&
+          pending?.email &&
+          (formatted.code === 'auth/invalid-action-code' ||
+            formatted.code === 'auth/invalid-email' ||
+            formatted.code === 'auth/expired-action-code')
+        ) {
+          return { ok: false, needsEmail: true, error: formatted };
+        }
         setLastAuthError(formatted);
         return { ok: false, error: formatted };
       } finally {

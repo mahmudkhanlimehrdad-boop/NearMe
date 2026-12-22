@@ -81,7 +81,7 @@ export const fa = {
       sendLoginBtn: 'ارسال لینک ورود NearMe',
       sentTitle: 'لینک ورود NearMe ارسال شد!',
       sentDesc: 'یک لینک اختصاصی و یک‌بارمصرف به ایمیل {{email}} فرستادیم. روی آن بزنید تا مستقیماً وارد شوید.',
-      previewBadge: 'نمای ایمیل NearMe',
+      previewBadge: 'لینک اختصاصی NearMe',
       previewSubject: '✨ لینک اختصاصی ورود به NearMe',
       previewBody: 'برای ورود فوری و امن به حساب کاربری NearMe خود بدون نیاز به رمز عبور، فقط روی دکمه زیر کلیک کنید.',
       previewCta: 'ورود به NearMe',

@@ -77,7 +77,7 @@ export const zhCN = {
       sendLoginBtn: '发送 NearMe 登录链接',
       sentTitle: 'NearMe 登录链接已发送！',
       sentDesc: '我们已向 {{email}} 发送一次性登录链接，点击即可直接进入。',
-      previewBadge: 'NearMe 邮件预览',
+      previewBadge: 'NearMe 专属链接',
       previewSubject: '✨ 您的专属 NearMe 登录链接',
       previewBody: '点击下方按钮即可安全免密码进入您的 NearMe 账号。',
       previewCta: '进入 NearMe',

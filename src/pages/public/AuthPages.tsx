@@ -19,8 +19,11 @@ export const RegisterPage: React.FC = () => {
   const {
     firebaseUser,
     account,
+    profileLoadError,
     language,
     sendMagicLink,
+    refreshUserData,
+    logout,
     clearLastAuthError,
   } = useApp();
 
@@ -138,6 +141,31 @@ export const RegisterPage: React.FC = () => {
                 {t('auth.magicLink.registerSubtitle')}
               </p>
             </div>
+
+            {firebaseUser && !account && profileLoadError && (
+              <div
+                role="alert"
+                className="p-3 rounded-xl bg-[#F05265]/15 border border-[#F05265]/30 text-xs text-[#F05265] space-y-2.5"
+              >
+                <p>{profileLoadError.message}</p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void refreshUserData()}
+                    className="px-3 py-1.5 rounded-lg bg-[#FF5277] text-white text-[11px] font-semibold hover:opacity-90"
+                  >
+                    {language === 'fa' ? 'تلاش مجدد' : 'Retry'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void logout()}
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-[11px] font-semibold hover:bg-slate-700"
+                  >
+                    {language === 'fa' ? 'خروج' : 'Sign out'}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {errorDetail && (
               <div
@@ -278,8 +306,11 @@ export const LoginPage: React.FC = () => {
   const {
     firebaseUser,
     account,
+    profileLoadError,
     language,
     sendMagicLink,
+    refreshUserData,
+    logout,
     clearLastAuthError,
   } = useApp();
 
@@ -368,6 +399,31 @@ export const LoginPage: React.FC = () => {
                 {t('auth.magicLink.loginSubtitle')}
               </p>
             </div>
+
+            {firebaseUser && !account && profileLoadError && (
+              <div
+                role="alert"
+                className="p-3 rounded-xl bg-[#F05265]/15 border border-[#F05265]/30 text-xs text-[#F05265] space-y-2.5"
+              >
+                <p>{profileLoadError.message}</p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void refreshUserData()}
+                    className="px-3 py-1.5 rounded-lg bg-[#FF5277] text-white text-[11px] font-semibold hover:opacity-90"
+                  >
+                    {language === 'fa' ? 'تلاش مجدد' : 'Retry'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void logout()}
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-[11px] font-semibold hover:bg-slate-700"
+                  >
+                    {language === 'fa' ? 'خروج' : 'Sign out'}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {errorDetail && (
               <div

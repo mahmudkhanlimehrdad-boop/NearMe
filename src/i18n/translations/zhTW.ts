@@ -77,7 +77,7 @@ export const zhTW = {
       sendLoginBtn: '發送 NearMe 登入連結',
       sentTitle: 'NearMe 登入連結已發送！',
       sentDesc: '我們已寄送一次性登入連結至 {{email}}，點擊即可直接進入。',
-      previewBadge: 'NearMe 郵件預覽',
+      previewBadge: 'NearMe 專屬連結',
       previewSubject: '✨ 您的專屬 NearMe 登入連結',
       previewBody: '點擊下方按鈕即可安全免密碼進入您的 NearMe 帳號。',
       previewCta: '進入 NearMe',

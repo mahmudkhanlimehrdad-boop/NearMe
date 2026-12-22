@@ -81,7 +81,7 @@ export const en = {
       sendLoginBtn: 'Send NearMe Sign-In Link',
       sentTitle: 'Your NearMe link is on the way!',
       sentDesc: 'We sent a personal one-time sign-in link to {{email}}. Open it to enter instantly.',
-      previewBadge: 'NearMe Email Preview',
+      previewBadge: 'NearMe Magic Link',
       previewSubject: '✨ Your personal NearMe sign-in link',
       previewBody: 'Tap the button below to enter your NearMe account securely with no password required.',
       previewCta: 'Enter NearMe',

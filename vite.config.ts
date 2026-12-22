@@ -60,9 +60,9 @@ export default defineConfig(() => {
               icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
             },
             {
-              name: 'Gmail Inbox',
-              short_name: 'Gmail',
-              url: '/gmail',
+              name: 'Profile',
+              short_name: 'Profile',
+              url: '/profile',
               icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
             },
           ],
