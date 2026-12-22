@@ -1,18 +1,15 @@
 import { initializeApp } from 'firebase/app';
 import { getAnalytics, isSupported, type Analytics } from 'firebase/analytics';
-import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
+import { getAuth, type Auth } from 'firebase/auth';
 import { doc, getDocFromServer, initializeFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfigJson from '../../firebase-applet-config.json';
 import { extractFirebaseAuthErrorDetails, getAuthLogSeverity } from '../utils/authErrors';
 import {
   resolveFirebaseConfig,
-  validateFirebaseAuthSetup,
   validateFirestoreDatabaseSetup,
-  type FirebaseAuthSetupValidation,
   type FirestoreDatabaseSetupValidation,
 } from '../utils/firebaseConfig';
-import { GMAIL_SCOPES } from '../utils/gmail';
 
 const firebaseConfig = resolveFirebaseConfig(
   firebaseConfigJson,
@@ -41,79 +38,7 @@ if (typeof window !== 'undefined' && firebaseConfig.measurementId) {
     });
 }
 
-export function createGoogleAuthProvider(): GoogleAuthProvider {
-  const provider = new GoogleAuthProvider();
-  provider.addScope('email');
-  provider.addScope('profile');
-  provider.setCustomParameters({ prompt: 'select_account' });
-  return provider;
-}
-
-export function createGmailAuthProvider(): GoogleAuthProvider {
-  const provider = new GoogleAuthProvider();
-  provider.addScope('email');
-  provider.addScope('profile');
-  for (const scope of GMAIL_SCOPES) {
-    provider.addScope(scope);
-  }
-  provider.setCustomParameters({ prompt: 'consent select_account' });
-  return provider;
-}
-
 export const auth: Auth = getAuth(app);
-export const googleProvider: GoogleAuthProvider = createGoogleAuthProvider();
-export const gmailProvider: GoogleAuthProvider = createGmailAuthProvider();
-
-// In-memory-only Gmail OAuth access token cache (never stored in localStorage/sessionStorage)
-let cachedGmailAccessToken: string | null = null;
-
-export function getCachedGmailAccessToken(): string | null {
-  return cachedGmailAccessToken;
-}
-
-export function setCachedGmailAccessToken(token: string | null): void {
-  cachedGmailAccessToken = token;
-}
-
-export function ensureGoogleAuthConfig(): FirebaseAuthSetupValidation & {
-  auth: Auth;
-  provider: GoogleAuthProvider;
-} {
-  const expectedAuthDomain = firebaseConfig.authDomain;
-  if (expectedAuthDomain && auth.config && auth.config.authDomain !== expectedAuthDomain) {
-    auth.config.authDomain = expectedAuthDomain;
-  }
-
-  googleProvider.setCustomParameters({ prompt: 'select_account' });
-
-  const validation = validateFirebaseAuthSetup(
-    {
-      apiKey: auth.app.options.apiKey,
-      authDomain: auth.config?.authDomain || auth.app.options.authDomain,
-      projectId: auth.app.options.projectId,
-      appId: auth.app.options.appId,
-    },
-    firebaseConfigJson
-  );
-
-  return {
-    ...validation,
-    auth,
-    provider: googleProvider,
-  };
-}
-
-export function ensureGmailAuthConfig(): FirebaseAuthSetupValidation & {
-  auth: Auth;
-  provider: GoogleAuthProvider;
-} {
-  const base = ensureGoogleAuthConfig();
-  gmailProvider.setCustomParameters({ prompt: 'consent select_account' });
-  return {
-    ...base,
-    provider: gmailProvider,
-  };
-}
 
 export const db = firebaseConfig.firestoreDatabaseId
   ? initializeFirestore(app, { experimentalAutoDetectLongPolling: true }, firebaseConfig.firestoreDatabaseId)

@@ -5,7 +5,6 @@ import {
   Compass,
   Crown,
   Heart,
-  Mail,
   MapPin,
   MessageCircle,
   Moon,
@@ -14,7 +13,6 @@ import {
   User,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { sendEmailVerification } from 'firebase/auth';
 import { useApp } from '../contexts/AppContext';
 import { NearMeLogo } from './NearMeLogo';
 import { LanguageSelector } from './LanguageSelector';
@@ -24,7 +22,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const { t } = useTranslation();
   const location = useLocation();
   const {
-    firebaseUser,
     profile,
     account,
     unreadMessagesCount,
@@ -32,11 +29,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     theme,
     toggleTheme,
     isAdmin,
-    gmailConnected,
     matchCelebration,
     setMatchCelebration,
   } = useApp();
-  const [verificationSent, setVerificationSent] = React.useState(false);
 
   const navItems = [
     { path: '/nearby', label: t('nav.nearby'), icon: MapPin, badge: 0 },
@@ -48,12 +43,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   const isActive = (path: string) =>
     location.pathname === path || location.pathname.startsWith(`${path}/`);
-
-  const handleResendVerification = async () => {
-    if (!firebaseUser) return;
-    await sendEmailVerification(firebaseUser);
-    setVerificationSent(true);
-  };
 
   return (
     <div className="min-h-dvh flex flex-col md:flex-row bg-[#F6F7FB] dark:bg-[#0D1018] text-slate-900 dark:text-white">
@@ -127,23 +116,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <span className="text-xs text-slate-400 dark:text-[#A7AFBF]">
                 {account?.membershipTier === 'vip' ? 'VIP' : t('subscription.freeName')}
               </span>
-            </Link>
-
-            <Link
-              to="/gmail"
-              className={`flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                isActive('/gmail') || isActive('/profile/gmail')
-                  ? 'bg-[#EA4335]/15 text-[#EA4335]'
-                  : 'text-slate-600 dark:text-[#A7AFBF] hover:bg-slate-100 dark:hover:bg-white/5'
-              }`}
-            >
-              <span className="flex items-center gap-3">
-                <Mail className="w-5 h-5 shrink-0 text-[#EA4335]" />
-                <span>{t('nav.gmail')}</span>
-              </span>
-              {gmailConnected && (
-                <span className="w-2 h-2 rounded-full bg-[#35C98A]" aria-label="Connected" />
-              )}
             </Link>
 
             {isAdmin && (
@@ -233,20 +205,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </button>
           </div>
         </header>
-
-        {/* Email Verification Reminder Banner (Non-blocking) */}
-        {firebaseUser && !firebaseUser.emailVerified && (
-          <div className="bg-[#9B7BFF]/15 border-b border-[#9B7BFF]/30 px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
-            <span className="text-slate-800 dark:text-white">{t('auth.verifyEmailBanner')}</span>
-            <button
-              type="button"
-              onClick={handleResendVerification}
-              className="font-medium text-[#FF5277] hover:underline"
-            >
-              {verificationSent ? t('auth.verificationSent') : t('auth.resendVerification')}
-            </button>
-          </div>
-        )}
 
         <main className="flex-1 min-w-0 pb-28 md:pb-8">{children}</main>
       </div>

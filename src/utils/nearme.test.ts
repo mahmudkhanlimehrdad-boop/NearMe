@@ -365,6 +365,25 @@ test('Firebase Auth error parser captures popup-closed-by-user, unauthorized-dom
     'fallback'
   );
   assert.equal(notFound.code, 'firestore/not-found');
+
+  const emailLinkDisabled = formatGoogleAuthError(
+    Object.assign(new Error('auth/operation-not-allowed'), { code: 'auth/operation-not-allowed' }),
+    'fa',
+    'fallback',
+    undefined,
+    'emailLink'
+  );
+  assert.ok(emailLinkDisabled.message.includes('Email link'));
+
+  const continueUriErr = formatGoogleAuthError(
+    Object.assign(new Error('auth/unauthorized-continue-uri'), { code: 'auth/unauthorized-continue-uri' }),
+    'fa',
+    'fallback',
+    'nearme-8f5.pages.dev',
+    'emailLink'
+  );
+  assert.equal(continueUriErr.isUnauthorizedDomain, true);
+  assert.ok(continueUriErr.message.includes('nearme-8f5.pages.dev'));
 });
 
 test('Firebase credentials resolve from firebase-applet-config.json with valid authDomain', () => {

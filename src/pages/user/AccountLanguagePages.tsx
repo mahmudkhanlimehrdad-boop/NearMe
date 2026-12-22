@@ -1,12 +1,10 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bell, Calendar, Check, Globe, Moon, ShieldAlert, Sun, Trash2 } from 'lucide-react';
+import { Bell, Calendar, Check, Globe, Mail, Moon, ShieldAlert, Sun, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { sendPasswordResetEmail } from 'firebase/auth';
 import { useApp } from '../../contexts/AppContext';
 import { AppShell } from '../../components/AppShell';
 import { LanguageSelector } from '../../components/LanguageSelector';
-import { auth } from '../../services/firebase';
 import { deactivateUserAccount, updateAccountSettings } from '../../services/profileService';
 import { markNotificationRead } from '../../services/matchService';
 import { formatLocalizedDate, SUPPORTED_LANGUAGES } from '../../utils/localization';
@@ -68,15 +66,8 @@ export const AccountSettingsPage: React.FC = () => {
   const navigate = useNavigate();
   const { firebaseUser, settings, theme, toggleTheme, logout, refreshUserData } = useApp();
 
-  const [resetSent, setResetSent] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deleting, setDeleting] = useState(false);
-
-  const handlePasswordReset = async () => {
-    if (!firebaseUser?.email) return;
-    await sendPasswordResetEmail(auth, firebaseUser.email);
-    setResetSent(true);
-  };
 
   const handleGdprToggle = async () => {
     if (!firebaseUser) return;
@@ -118,20 +109,21 @@ export const AccountSettingsPage: React.FC = () => {
             </button>
           </div>
 
-          {/* Password Reset */}
+          {/* Passwordless Email Link status */}
           {firebaseUser?.email && (
-            <div className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 dark:bg-[#202737]">
-              <div>
-                <p className="text-sm font-medium">{t('auth.resetTitle')}</p>
-                <p className="text-xs text-slate-500 dark:text-[#A7AFBF]">{firebaseUser.email}</p>
+            <div className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-[#202737]">
+              <div className="flex items-center gap-3 min-w-0">
+                <Mail className="w-4 h-4 text-[#9B7BFF] shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{t('auth.magicLink.badge')}</p>
+                  <p className="text-xs text-slate-500 dark:text-[#A7AFBF] truncate" dir="ltr">
+                    {firebaseUser.email}
+                  </p>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={handlePasswordReset}
-                className="px-4 py-2 rounded-xl bg-[#9B7BFF] text-white text-xs font-semibold"
-              >
-                {resetSent ? t('auth.resetSent') : t('auth.resetBtn')}
-              </button>
+              <span className="shrink-0 text-[11px] font-semibold text-[#35C98A]">
+                {t('contacts.enabled')}
+              </span>
             </div>
           )}
 

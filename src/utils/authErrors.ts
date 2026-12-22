@@ -80,7 +80,7 @@ export function formatGoogleAuthError(
   language: LanguageCode,
   fallback: string,
   hostnameOverride?: string,
-  authMethod: 'google' | 'email' = 'google'
+  authMethod: 'google' | 'email' | 'emailLink' = 'emailLink'
 ): GoogleAuthErrorDetail {
   const isFa = language === 'fa';
   const details = extractFirebaseAuthErrorDetails(err);
@@ -98,7 +98,29 @@ export function formatGoogleAuthError(
         : `Current domain (${host}) is not authorized in Firebase Console → Authentication → Settings → Authorized domains.`,
     };
   }
+  if (
+    code === 'auth/unauthorized-continue-uri' ||
+    code === 'auth/invalid-continue-uri' ||
+    code === 'auth/missing-continue-uri'
+  ) {
+    return {
+      code,
+      isUnauthorizedDomain: true,
+      unauthorizedHostname: host,
+      message: isFa
+        ? `آدرس بازگشت (${host}) در Firebase مجاز نیست. در مسیر Authentication → Settings → Authorized domains دامنه ${host} را اضافه کنید.`
+        : `The sign-in link domain (${host}) is not authorized. Add ${host} under Firebase Console → Authentication → Settings → Authorized domains.`,
+    };
+  }
   if (code === 'auth/operation-not-allowed' || msg.includes('auth/operation-not-allowed')) {
+    if (authMethod === 'emailLink') {
+      return {
+        code: code || 'auth/operation-not-allowed',
+        message: isFa
+          ? 'ورود با لینک ایمیل (Email link / passwordless sign-in) در Firebase Console فعال نیست. در مسیر Authentication → Sign-in method → Email/Password گزینه Email link (passwordless sign-in) را فعال و Save کنید.'
+          : 'Email link (passwordless sign-in) is disabled. Enable it under Firebase Console → Authentication → Sign-in method → Email/Password.',
+      };
+    }
     if (authMethod === 'email') {
       return {
         code: code || 'auth/operation-not-allowed',
@@ -119,8 +141,8 @@ export function formatGoogleAuthError(
       code: code || 'auth/email-already-in-use',
       isEmailAlreadyInUse: true,
       message: isFa
-        ? 'این ایمیل قبلاً ثبت‌نام شده است. از صفحه ورود وارد شوید، رمز عبور را بازیابی کنید یا با گوگل ادامه دهید.'
-        : 'This email is already registered. Please sign in, reset your password, or continue with Google.',
+        ? 'این ایمیل قبلاً ثبت‌نام شده است. از لینک ورود ایمیلی استفاده کنید.'
+        : 'This email is already registered. Please use the sign-in email link.',
     };
   }
   if (

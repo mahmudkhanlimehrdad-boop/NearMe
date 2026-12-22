@@ -1,5 +1,7 @@
 import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { isSignInWithEmailLink } from 'firebase/auth';
+import { auth } from './services/firebase';
 import { AppProvider, useApp } from './contexts/AppContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
@@ -7,6 +9,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { LandingPage } from './pages/public/LandingPage';
 import { WelcomePage } from './pages/public/WelcomePage';
 import { LoginPage, RegisterPage, ResetPasswordPage } from './pages/public/AuthPages';
+import { EmailLinkVerifyPage } from './pages/public/EmailLinkVerifyPage';
 import { ContactPage, PrivacyPolicyPage, TermsPage } from './pages/public/LegalPages';
 
 // User Pages
@@ -27,7 +30,6 @@ import {
   NotificationsPage,
 } from './pages/user/AccountLanguagePages';
 import { PaymentHistoryPage, SubscriptionPage } from './pages/user/SubscriptionPages';
-import { GmailPage } from './pages/user/GmailPage';
 
 // Admin Page
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
@@ -75,17 +77,33 @@ const RequireAuth: React.FC<{ children: React.ReactElement }> = ({ children }) =
   return children;
 };
 
+const MagicLinkEntryGuard: React.FC<{ children: React.ReactElement }> = ({ children }) => {
+  const location = useLocation();
+  if (
+    location.pathname !== '/auth/email-link' &&
+    location.pathname !== '/auth/action' &&
+    typeof window !== 'undefined' &&
+    isSignInWithEmailLink(auth, window.location.href)
+  ) {
+    return <EmailLinkVerifyPage />;
+  }
+  return children;
+};
+
 export default function App() {
   return (
     <ErrorBoundary>
       <AppProvider>
         <BrowserRouter>
+          <MagicLinkEntryGuard>
           <Routes>
             {/* Public Routes */}
             <Route path="/" element={<LandingPage />} />
             <Route path="/welcome" element={<WelcomePage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/auth/email-link" element={<EmailLinkVerifyPage />} />
+            <Route path="/auth/action" element={<EmailLinkVerifyPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/privacy" element={<PrivacyPolicyPage />} />
@@ -264,22 +282,8 @@ export default function App() {
                 </RequireAuth>
               }
             />
-            <Route
-              path="/gmail"
-              element={
-                <RequireAuth>
-                  <GmailPage />
-                </RequireAuth>
-              }
-            />
-            <Route
-              path="/profile/gmail"
-              element={
-                <RequireAuth>
-                  <GmailPage />
-                </RequireAuth>
-              }
-            />
+            <Route path="/gmail" element={<Navigate to="/profile" replace />} />
+            <Route path="/profile/gmail" element={<Navigate to="/profile" replace />} />
 
             {/* Admin Route */}
             <Route
@@ -293,6 +297,7 @@ export default function App() {
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </MagicLinkEntryGuard>
         </BrowserRouter>
       </AppProvider>
     </ErrorBoundary>
