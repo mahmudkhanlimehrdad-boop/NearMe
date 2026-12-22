@@ -1,15 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  createUserWithEmailAndPassword,
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  updateProfile,
-} from 'firebase/auth';
+import { Eye, EyeOff } from 'lucide-react';
+import { sendPasswordResetEmail } from 'firebase/auth';
 import { useTranslation } from 'react-i18next';
 import { auth, isEmbeddedIframe, logFirebaseAuthError } from '../../services/firebase';
-import { getUserAccount, initializeUserRecords } from '../../services/profileService';
 import { isAdult18Plus } from '../../utils/validation';
 import { formatGoogleAuthError, type GoogleAuthErrorDetail } from '../../utils/authErrors';
 import { formatLocalizedDate } from '../../utils/localization';
@@ -19,6 +13,8 @@ import { LanguageSelector } from '../../components/LanguageSelector';
 import { GoogleSignInButton } from '../../components/GoogleSignInButton';
 import { OfflineIndicator, PWAInstallButton } from '../../components/PWAInstallButton';
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export const RegisterPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -27,7 +23,7 @@ export const RegisterPage: React.FC = () => {
     account,
     language,
     lastAuthError,
-    refreshUserData,
+    registerWithEmail,
     signInWithGoogle,
     signInWithGoogleRedirect,
     signInWithGmail,
@@ -41,96 +37,115 @@ export const RegisterPage: React.FC = () => {
   const [birthDate, setBirthDate] = useState('1998-01-01');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [age18Confirmed, setAge18Confirmed] = useState(false);
-  const [error, setError] = useState('');
+  const [errorDetail, setErrorDetail] = useState<GoogleAuthErrorDetail | null>(null);
   const [googleError, setGoogleError] = useState<GoogleAuthErrorDetail | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (firebaseUser && account) {
-      navigate(account.onboardingCompleted ? '/nearby' : '/onboarding', { replace: true });
-    }
-  }, [firebaseUser, account, navigate]);
+    clearLastAuthError();
+    setGoogleError(null);
+  }, [clearLastAuthError]);
 
   useEffect(() => {
-    if (lastAuthError) {
+    if (!loading && firebaseUser && account) {
+      navigate(account.onboardingCompleted ? '/nearby' : '/onboarding', { replace: true });
+    }
+  }, [loading, firebaseUser, account, navigate]);
+
+  useEffect(() => {
+    if (lastAuthError && !errorDetail) {
       setGoogleError(lastAuthError);
     }
-  }, [lastAuthError]);
+  }, [lastAuthError, errorDetail]);
+
+  const clearErrors = () => {
+    if (errorDetail) setErrorDetail(null);
+    if (googleError) setGoogleError(null);
+    clearLastAuthError();
+  };
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    clearErrors();
 
-    if (!displayName.trim() || !email.trim() || !birthDate) {
-      setError(t('errors.required'));
+    const cleanName = displayName.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!cleanName || !normalizedEmail || !birthDate) {
+      setErrorDetail({ code: 'validation/required', message: t('errors.required') });
       return;
     }
-    if (!age18Confirmed || !isAdult18Plus(birthDate)) {
-      setError(t('errors.under18'));
+    if (cleanName.length < 2) {
+      setErrorDetail({
+        code: 'validation/display-name',
+        message:
+          language === 'fa'
+            ? 'نام نمایشی باید حداقل ۲ کاراکتر باشد.'
+            : 'Display name must be at least 2 characters.',
+      });
+      return;
+    }
+    if (!EMAIL_RE.test(normalizedEmail)) {
+      setErrorDetail({
+        code: 'auth/invalid-email',
+        message:
+          language === 'fa'
+            ? 'لطفاً یک نشانی ایمیل معتبر وارد کنید.'
+            : 'Please enter a valid email address.',
+      });
+      return;
+    }
+    if (!isAdult18Plus(birthDate)) {
+      setErrorDetail({ code: 'validation/under18', message: t('errors.under18') });
+      return;
+    }
+    if (!age18Confirmed) {
+      setErrorDetail({
+        code: 'validation/age-confirm',
+        message:
+          language === 'fa'
+            ? 'لطفاً برای ادامه، تأییدیه حداقل سن ۱۸ سال را علامت بزنید.'
+            : 'Please confirm that you are at least 18 years old to continue.',
+      });
       return;
     }
     if (password.length < 6) {
-      setError(t('errors.weakPassword'));
+      setErrorDetail({ code: 'auth/weak-password', message: t('errors.weakPassword') });
       return;
     }
     if (password !== confirmPassword) {
-      setError(t('errors.passwordMismatch'));
+      setErrorDetail({
+        code: 'validation/password-mismatch',
+        message: t('errors.passwordMismatch'),
+      });
       return;
     }
 
     setLoading(true);
     try {
-      // Optional Express backend age verification check; static hosts (e.g. Cloudflare Pages)
-      // do not serve /api/* routes, so only reject if the API explicitly returns JSON { valid: false }.
-      try {
-        const ageRes = await fetch('/api/auth/validate-age', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ birthDate }),
-        });
-        const contentType = ageRes.headers.get('content-type') || '';
-        if (contentType.includes('application/json')) {
-          const ageData = (await ageRes.json()) as { valid?: boolean };
-          if (ageRes.status === 400 && ageData.valid === false) {
-            setError(t('errors.under18'));
-            setLoading(false);
-            return;
-          }
-        }
-      } catch {
-        // Ignore network errors when running on static hosting; local + Firestore 18+ checks remain active.
-      }
-
-      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-      await updateProfile(cred.user, { displayName: displayName.trim() });
-      await sendEmailVerification(cred.user).catch(() => {});
-
-      await initializeUserRecords({
-        uid: cred.user.uid,
-        displayName: displayName.trim(),
+      const res = await registerWithEmail({
+        displayName: cleanName,
+        email: normalizedEmail,
         birthDate,
-        emailVerified: cred.user.emailVerified,
-        language,
+        password,
       });
-
-      await refreshUserData();
-      navigate('/onboarding');
-    } catch (err) {
-      logFirebaseAuthError('RegisterPage.handleRegister', err);
-      setError(formatGoogleAuthError(err, language, t('errors.generic'), undefined, 'email').message);
+      if (res.ok && res.redirectTo) {
+        navigate(res.redirectTo, { replace: true });
+      } else if (res.error) {
+        setErrorDetail(res.error);
+      }
     } finally {
       setLoading(false);
     }
   };
 
   const handleGoogle = async () => {
-    setError('');
-    setGoogleError(null);
-    clearLastAuthError();
+    clearErrors();
     if (!isAdult18Plus(birthDate)) {
       const msg = t('errors.under18');
-      setError(msg);
       setGoogleError({ code: 'validation/under18', message: msg });
       return;
     }
@@ -138,7 +153,7 @@ export const RegisterPage: React.FC = () => {
     try {
       const res = await signInWithGoogle(birthDate);
       if (res.ok && res.redirectTo) {
-        navigate(res.redirectTo);
+        navigate(res.redirectTo, { replace: true });
       } else if (res.error) {
         setGoogleError(res.error);
       }
@@ -148,12 +163,9 @@ export const RegisterPage: React.FC = () => {
   };
 
   const handleGmail = async () => {
-    setError('');
-    setGoogleError(null);
-    clearLastAuthError();
+    clearErrors();
     if (!isAdult18Plus(birthDate)) {
       const msg = t('errors.under18');
-      setError(msg);
       setGoogleError({ code: 'validation/under18', message: msg });
       return;
     }
@@ -161,7 +173,7 @@ export const RegisterPage: React.FC = () => {
     try {
       const res = await signInWithGmail(birthDate);
       if (res.ok && res.redirectTo) {
-        navigate(res.redirectTo);
+        navigate(res.redirectTo, { replace: true });
       } else if (res.error) {
         setGoogleError(res.error);
       }
@@ -186,13 +198,26 @@ export const RegisterPage: React.FC = () => {
         <div className="max-w-md w-full rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 sm:p-8 space-y-6">
           <h1 className="font-display text-2xl font-bold">{t('auth.registerTitle')}</h1>
 
-          {error && (
-            <div role="alert" className="p-3 rounded-xl bg-[#F05265]/15 border border-[#F05265]/30 text-xs text-[#F05265]">
-              {error}
+          {errorDetail && (
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-[#F05265]/15 border border-[#F05265]/30 text-xs text-[#F05265] space-y-2"
+            >
+              <p>{errorDetail.message}</p>
+              {errorDetail.isEmailAlreadyInUse && (
+                <div className="flex flex-wrap gap-3 pt-0.5">
+                  <Link to="/login" className="font-semibold underline">
+                    {language === 'fa' ? 'رفتن به صفحه ورود' : 'Go to sign in'}
+                  </Link>
+                  <Link to="/reset-password" className="font-semibold underline">
+                    {language === 'fa' ? 'بازیابی رمز عبور' : 'Reset password'}
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 
-          <form onSubmit={handleRegister} className="space-y-4">
+          <form onSubmit={handleRegister} noValidate className="space-y-4">
             <div>
               <label htmlFor="reg-name" className="block text-xs font-medium mb-1.5 text-slate-600 dark:text-[#A7AFBF]">
                 {t('auth.displayName')}
@@ -201,9 +226,14 @@ export const RegisterPage: React.FC = () => {
                 id="reg-name"
                 type="text"
                 required
+                minLength={2}
                 maxLength={60}
+                autoComplete="name"
                 value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
+                onChange={(e) => {
+                  setDisplayName(e.target.value);
+                  clearErrors();
+                }}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5277]"
               />
             </div>
@@ -216,8 +246,13 @@ export const RegisterPage: React.FC = () => {
                 id="reg-email"
                 type="email"
                 required
+                autoComplete="email"
+                dir="ltr"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  clearErrors();
+                }}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5277]"
               />
             </div>
@@ -231,7 +266,10 @@ export const RegisterPage: React.FC = () => {
                 type="date"
                 required
                 value={birthDate}
-                onChange={(e) => setBirthDate(e.target.value)}
+                onChange={(e) => {
+                  setBirthDate(e.target.value);
+                  clearErrors();
+                }}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5277]"
               />
             </div>
@@ -241,29 +279,59 @@ export const RegisterPage: React.FC = () => {
                 <label htmlFor="reg-pw" className="block text-xs font-medium mb-1.5 text-slate-600 dark:text-[#A7AFBF]">
                   {t('auth.password')}
                 </label>
-                <input
-                  id="reg-pw"
-                  type="password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5277]"
-                />
+                <div className="relative">
+                  <input
+                    id="reg-pw"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                    dir="ltr"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      clearErrors();
+                    }}
+                    className="w-full pl-3.5 pr-9 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5277]"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
               <div>
                 <label htmlFor="reg-pw2" className="block text-xs font-medium mb-1.5 text-slate-600 dark:text-[#A7AFBF]">
                   {t('auth.confirmPassword')}
                 </label>
-                <input
-                  id="reg-pw2"
-                  type="password"
-                  required
-                  minLength={6}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5277]"
-                />
+                <div className="relative">
+                  <input
+                    id="reg-pw2"
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                    dir="ltr"
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      clearErrors();
+                    }}
+                    className="w-full pl-3.5 pr-9 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5277]"
+                  />
+                  <button
+                    type="button"
+                    aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowConfirmPassword((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                  >
+                    {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -271,7 +339,10 @@ export const RegisterPage: React.FC = () => {
               <input
                 type="checkbox"
                 checked={age18Confirmed}
-                onChange={(e) => setAge18Confirmed(e.target.checked)}
+                onChange={(e) => {
+                  setAge18Confirmed(e.target.checked);
+                  clearErrors();
+                }}
                 className="mt-0.5 rounded accent-[#FF5277]"
               />
               <span>{t('auth.age18Confirm')}</span>
@@ -398,7 +469,7 @@ export const LoginPage: React.FC = () => {
     account,
     language,
     lastAuthError,
-    refreshUserData,
+    loginWithEmail,
     signInWithGoogle,
     signInWithGoogleRedirect,
     signInWithGmail,
@@ -409,50 +480,81 @@ export const LoginPage: React.FC = () => {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [errorDetail, setErrorDetail] = useState<GoogleAuthErrorDetail | null>(null);
   const [googleError, setGoogleError] = useState<GoogleAuthErrorDetail | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (firebaseUser && account) {
-      navigate(account.onboardingCompleted ? '/nearby' : '/onboarding', { replace: true });
-    }
-  }, [firebaseUser, account, navigate]);
+    clearLastAuthError();
+    setGoogleError(null);
+  }, [clearLastAuthError]);
 
   useEffect(() => {
-    if (lastAuthError) {
+    if (!loading && firebaseUser && account) {
+      navigate(account.onboardingCompleted ? '/nearby' : '/onboarding', { replace: true });
+    }
+  }, [loading, firebaseUser, account, navigate]);
+
+  useEffect(() => {
+    if (lastAuthError && !errorDetail) {
       setGoogleError(lastAuthError);
     }
-  }, [lastAuthError]);
+  }, [lastAuthError, errorDetail]);
+
+  const clearErrors = () => {
+    if (errorDetail) setErrorDetail(null);
+    if (googleError) setGoogleError(null);
+    clearLastAuthError();
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
-    setGoogleError(null);
-    clearLastAuthError();
+    clearErrors();
+
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) {
+      setErrorDetail({
+        code: 'auth/missing-email',
+        message: language === 'fa' ? 'لطفاً نشانی ایمیل را وارد کنید.' : 'Please enter your email address.',
+      });
+      return;
+    }
+    if (!EMAIL_RE.test(normalizedEmail)) {
+      setErrorDetail({
+        code: 'auth/invalid-email',
+        message: language === 'fa' ? 'نشانی ایمیل معتبر نیست.' : 'Please enter a valid email address.',
+      });
+      return;
+    }
+    if (!password) {
+      setErrorDetail({
+        code: 'auth/missing-password',
+        message: language === 'fa' ? 'لطفاً رمز عبور را وارد کنید.' : 'Please enter your password.',
+      });
+      return;
+    }
+
     setLoading(true);
     try {
-      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-      const acc = await getUserAccount(cred.user.uid);
-      await refreshUserData();
-      navigate(acc?.onboardingCompleted ? '/nearby' : '/onboarding');
-    } catch (err) {
-      logFirebaseAuthError('LoginPage.handleLogin', err);
-      setError(formatGoogleAuthError(err, language, t('errors.generic'), undefined, 'email').message);
+      const res = await loginWithEmail(normalizedEmail, password);
+      if (res.ok && res.redirectTo) {
+        navigate(res.redirectTo, { replace: true });
+      } else if (res.error) {
+        setErrorDetail(res.error);
+      }
     } finally {
       setLoading(false);
     }
   };
 
   const handleGoogleLogin = async () => {
-    setError('');
-    setGoogleError(null);
-    clearLastAuthError();
+    clearErrors();
     setLoading(true);
     try {
       const res = await signInWithGoogle('1998-01-01');
       if (res.ok && res.redirectTo) {
-        navigate(res.redirectTo);
+        navigate(res.redirectTo, { replace: true });
       } else if (res.error) {
         setGoogleError(res.error);
       }
@@ -462,14 +564,12 @@ export const LoginPage: React.FC = () => {
   };
 
   const handleGmailLogin = async () => {
-    setError('');
-    setGoogleError(null);
-    clearLastAuthError();
+    clearErrors();
     setLoading(true);
     try {
       const res = await signInWithGmail('1998-01-01');
       if (res.ok && res.redirectTo) {
-        navigate(res.redirectTo);
+        navigate(res.redirectTo, { replace: true });
       } else if (res.error) {
         setGoogleError(res.error);
       }
@@ -494,13 +594,13 @@ export const LoginPage: React.FC = () => {
         <div className="max-w-md w-full rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 sm:p-8 space-y-6">
           <h1 className="font-display text-2xl font-bold">{t('auth.loginTitle')}</h1>
 
-          {error && (
+          {errorDetail && (
             <div role="alert" className="p-3 rounded-xl bg-[#F05265]/15 border border-[#F05265]/30 text-xs text-[#F05265]">
-              {error}
+              {errorDetail.message}
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-4">
+          <form onSubmit={handleLogin} noValidate className="space-y-4">
             <div>
               <label htmlFor="login-email" className="block text-xs font-medium mb-1.5 text-slate-600 dark:text-[#A7AFBF]">
                 {t('auth.email')}
@@ -509,8 +609,13 @@ export const LoginPage: React.FC = () => {
                 id="login-email"
                 type="email"
                 required
+                autoComplete="email"
+                dir="ltr"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  clearErrors();
+                }}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5277]"
               />
             </div>
@@ -524,14 +629,29 @@ export const LoginPage: React.FC = () => {
                   {t('auth.forgotPassword')}
                 </Link>
               </div>
-              <input
-                id="login-pw"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5277]"
-              />
+              <div className="relative">
+                <input
+                  id="login-pw"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  dir="ltr"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    clearErrors();
+                  }}
+                  className="w-full pl-3.5 pr-9 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5277]"
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
             <button
@@ -647,18 +767,32 @@ export const LoginPage: React.FC = () => {
 
 export const ResetPasswordPage: React.FC = () => {
   const { t } = useTranslation();
+  const { language } = useApp();
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSent(false);
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!EMAIL_RE.test(normalizedEmail)) {
+      setError(language === 'fa' ? 'نشانی ایمیل معتبر نیست.' : 'Please enter a valid email address.');
+      return;
+    }
+    setLoading(true);
     try {
-      await sendPasswordResetEmail(auth, email.trim());
+      await sendPasswordResetEmail(auth, normalizedEmail);
       setSent(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('errors.generic'));
+      logFirebaseAuthError('ResetPasswordPage.handleReset', err);
+      setError(
+        formatGoogleAuthError(err, language, t('errors.generic'), undefined, 'email').message
+      );
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -683,11 +817,11 @@ export const ResetPasswordPage: React.FC = () => {
             </div>
           )}
           {error && (
-            <div className="p-3 rounded-xl bg-[#F05265]/15 border border-[#F05265]/30 text-xs text-[#F05265]">
+            <div role="alert" className="p-3 rounded-xl bg-[#F05265]/15 border border-[#F05265]/30 text-xs text-[#F05265]">
               {error}
             </div>
           )}
-          <form onSubmit={handleReset} className="space-y-4">
+          <form onSubmit={handleReset} noValidate className="space-y-4">
             <div>
               <label htmlFor="reset-email" className="block text-xs font-medium mb-1.5 text-slate-600 dark:text-[#A7AFBF]">
                 {t('auth.email')}
@@ -696,16 +830,23 @@ export const ResetPasswordPage: React.FC = () => {
                 id="reset-email"
                 type="email"
                 required
+                autoComplete="email"
+                dir="ltr"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (error) setError('');
+                  if (sent) setSent(false);
+                }}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5277]"
               />
             </div>
             <button
               type="submit"
-              className="w-full py-3 rounded-xl bg-[#FF5277] text-white text-sm font-semibold hover:bg-[#FF5277]/90 transition-colors"
+              disabled={loading}
+              className="w-full py-3 rounded-xl bg-[#FF5277] text-white text-sm font-semibold hover:bg-[#FF5277]/90 disabled:opacity-50 transition-colors"
             >
-              {t('auth.resetBtn')}
+              {loading ? t('common.loading') : t('auth.resetBtn')}
             </button>
           </form>
           <div className="text-center text-xs">

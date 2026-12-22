@@ -180,6 +180,9 @@ export const zhCN = {
     readyToChatMatches: '可开始聊天的好友/配对',
     startNewChatHint: '发起新对话',
     conversationCleared: '消息已清空，您随时可以重新开始聊天。',
+    photoReady: '图片已准备好发送',
+    uploadingPhoto: '正在上传图片...',
+    emojis: '表情符号',
   },
   card: {
     matchedBadge: '好友 / 已配对',
@@ -495,5 +498,6 @@ export const zhCN = {
     generic: '操作失败，请重试。',
     actionFailed: '无法完成该操作，请重试。',
     messageFailed: '发送消息失败，请检查网络连接后重试。',
+    storageNotConfigured: '图片上传失败，请确保已启用 Firebase Storage 并部署了访问规则。',
   },
 } as const;

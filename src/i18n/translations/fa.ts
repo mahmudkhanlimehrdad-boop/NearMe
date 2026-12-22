@@ -185,6 +185,9 @@ export const fa = {
     readyToChatMatches: 'تطابق‌های آماده گفتگو',
     startNewChatHint: 'شروع گفتگوی جدید',
     conversationCleared: 'پیام‌ها پاک شدند. هر زمان می‌توانید دوباره گفتگو را شروع کنید.',
+    photoReady: 'تصویر آماده ارسال است',
+    uploadingPhoto: 'در حال آپلود تصویر...',
+    emojis: 'شکلک‌ها',
   },
   card: {
     matchedBadge: 'دوست / تطابق',
@@ -500,6 +503,7 @@ export const fa = {
     generic: 'خطایی رخ داد. لطفاً دوباره تلاش کنید.',
     actionFailed: 'انجام عملیات با خطا مواجه شد. لطفاً دوباره تلاش کنید.',
     messageFailed: 'ارسال پیام انجام نشد. اتصال اینترنت را بررسی کرده و دوباره تلاش کنید.',
+    storageNotConfigured: 'آپلود تصویر انجام نشد؛ مطمئن شوید سرویس Firebase Storage و قوانین دسترسی آن فعال هستند.',
   },
   gmail: {
     title: 'صندوق جیمیل',

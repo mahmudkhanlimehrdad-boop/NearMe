@@ -6,6 +6,7 @@ export interface GoogleAuthErrorDetail {
   isIframePopupIssue?: boolean;
   isFirestoreRulesIssue?: boolean;
   isUnauthorizedDomain?: boolean;
+  isEmailAlreadyInUse?: boolean;
   unauthorizedHostname?: string;
 }
 
@@ -20,6 +21,21 @@ export interface FirebaseAuthErrorSummary {
   isRecoverablePopupDismissal: boolean;
 }
 
+function unwrapFirestoreErrorMessage(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+    try {
+      const parsed = JSON.parse(trimmed) as { error?: unknown };
+      if (typeof parsed.error === 'string' && parsed.error.trim()) {
+        return parsed.error.trim();
+      }
+    } catch {
+      // Leave non-JSON strings untouched.
+    }
+  }
+  return raw;
+}
+
 export function extractFirebaseAuthErrorDetails(err: unknown): FirebaseAuthErrorSummary {
   const errObj = (err && typeof err === 'object' ? err : {}) as {
     name?: unknown;
@@ -29,12 +45,13 @@ export function extractFirebaseAuthErrorDetails(err: unknown): FirebaseAuthError
   };
   const name = typeof errObj.name === 'string' ? errObj.name : 'Error';
   const code = typeof errObj.code === 'string' ? errObj.code : '';
-  const message =
+  const rawMessage =
     typeof errObj.message === 'string'
       ? errObj.message
       : err instanceof Error
         ? err.message
         : String(err || '');
+  const message = unwrapFirestoreErrorMessage(rawMessage);
 
   const isPopupClosedByUser =
     code === 'auth/popup-closed-by-user' || message.includes('auth/popup-closed-by-user');
@@ -100,43 +117,102 @@ export function formatGoogleAuthError(
   if (code === 'auth/email-already-in-use' || msg.includes('auth/email-already-in-use')) {
     return {
       code: code || 'auth/email-already-in-use',
+      isEmailAlreadyInUse: true,
       message: isFa
-        ? 'این ایمیل قبلاً ثبت‌نام شده است. از صفحه ورود وارد شوید یا با گوگل ادامه دهید.'
-        : 'This email is already registered. Please sign in or continue with Google.',
+        ? 'این ایمیل قبلاً ثبت‌نام شده است. از صفحه ورود وارد شوید، رمز عبور را بازیابی کنید یا با گوگل ادامه دهید.'
+        : 'This email is already registered. Please sign in, reset your password, or continue with Google.',
     };
   }
   if (
     code === 'auth/invalid-credential' ||
+    code === 'auth/invalid-login-credentials' ||
     code === 'auth/wrong-password' ||
-    code === 'auth/user-not-found'
+    code === 'auth/user-not-found' ||
+    msg.includes('auth/invalid-credential') ||
+    msg.includes('auth/invalid-login-credentials')
   ) {
     return {
-      code,
+      code: code || 'auth/invalid-credential',
       message: isFa
-        ? 'ایمیل یا رمز عبور نادرست است. دوباره بررسی کنید.'
-        : 'Invalid email or password. Please check your credentials and try again.',
+        ? 'ایمیل یا رمز عبور نادرست است. دوباره بررسی کنید یا از بازیابی رمز عبور استفاده کنید.'
+        : 'Invalid email or password. Please check your credentials or reset your password.',
     };
   }
-  if (code === 'auth/invalid-email') {
+  if (code === 'auth/user-disabled' || msg.includes('auth/user-disabled')) {
     return {
-      code,
+      code: code || 'auth/user-disabled',
+      message: isFa
+        ? 'این حساب کاربری غیرفعال شده است. با پشتیبانی تماس بگیرید.'
+        : 'This account has been disabled. Please contact support.',
+    };
+  }
+  if (code === 'auth/invalid-email' || msg.includes('auth/invalid-email')) {
+    return {
+      code: code || 'auth/invalid-email',
       message: isFa ? 'نشانی ایمیل معتبر نیست.' : 'Please enter a valid email address.',
     };
   }
-  if (code === 'auth/weak-password') {
+  if (code === 'auth/missing-email' || msg.includes('auth/missing-email')) {
     return {
-      code,
+      code: code || 'auth/missing-email',
+      message: isFa ? 'لطفاً نشانی ایمیل را وارد کنید.' : 'Please enter your email address.',
+    };
+  }
+  if (code === 'auth/missing-password' || msg.includes('auth/missing-password')) {
+    return {
+      code: code || 'auth/missing-password',
+      message: isFa ? 'لطفاً رمز عبور را وارد کنید.' : 'Please enter your password.',
+    };
+  }
+  if (code === 'auth/weak-password' || msg.includes('auth/weak-password')) {
+    return {
+      code: code || 'auth/weak-password',
       message: isFa
         ? 'رمز عبور ضعیف است و باید حداقل ۶ کاراکتر باشد.'
         : 'Password is too weak and must be at least 6 characters.',
     };
   }
-  if (code === 'auth/too-many-requests') {
+  if (code === 'auth/too-many-requests' || msg.includes('auth/too-many-requests')) {
+    return {
+      code: code || 'auth/too-many-requests',
+      message: isFa
+        ? 'تعداد تلاش‌ها زیاد بوده است. چند دقیقه دیگر دوباره امتحان کنید یا رمز عبور را بازیابی کنید.'
+        : 'Too many attempts. Please wait a few minutes and try again or reset your password.',
+    };
+  }
+  if (code === 'auth/expired-action-code' || code === 'auth/invalid-action-code') {
     return {
       code,
       message: isFa
-        ? 'تعداد تلاش‌ها زیاد بوده است. چند دقیقه دیگر دوباره امتحان کنید.'
-        : 'Too many attempts. Please wait a few minutes and try again.',
+        ? 'لینک ارسالی منقضی یا نامعتبر است. لطفاً درخواست جدید ثبت کنید.'
+        : 'This action link has expired or is invalid. Please request a new one.',
+    };
+  }
+  if (code === 'auth/credential-already-in-use') {
+    return {
+      code,
+      message: isFa
+        ? 'این اطلاعات ورود قبلاً به حساب دیگری متصل شده است.'
+        : 'These credentials are already linked to another account.',
+    };
+  }
+  if (code === 'auth/requires-recent-login') {
+    return {
+      code,
+      message: isFa
+        ? 'برای انجام این عملیات باید دوباره وارد حساب خود شوید.'
+        : 'Please sign in again to complete this action.',
+    };
+  }
+  if (
+    code === 'auth/quota-exceeded' ||
+    msg.toLowerCase().includes('quota exceeded')
+  ) {
+    return {
+      code: code || 'auth/quota-exceeded',
+      message: isFa
+        ? 'سهمیه موقت سرویس احراز هویت به پایان رسیده است. کمی بعد دوباره امتحان کنید.'
+        : 'Authentication quota temporarily exceeded. Please try again later.',
     };
   }
   if (
@@ -170,16 +246,16 @@ export function formatGoogleAuthError(
     return {
       code,
       message: isFa
-        ? 'این ایمیل قبلاً با روش دیگری (ایمیل و رمز عبور) ثبت شده است. با ایمیل و رمز عبور وارد شوید.'
-        : 'An account already exists with this email using password sign-in. Please sign in with email and password.',
+        ? 'این ایمیل قبلاً با روش دیگری (ایمیل/رمز عبور یا گوگل) ثبت شده است. با همان روش قبلی وارد شوید.'
+        : 'An account already exists with this email using a different sign-in method (email/password or Google). Please sign in with that method.',
     };
   }
-  if (code === 'auth/network-request-failed') {
+  if (code === 'auth/network-request-failed' || msg.includes('auth/network-request-failed')) {
     return {
-      code,
+      code: code || 'auth/network-request-failed',
       message: isFa
-        ? 'خطا در اتصال شبکه هنگام ارتباط با سرویس احراز هویت گوگل.'
-        : 'Network error while connecting to Google authentication.',
+        ? 'خطا در اتصال اینترنت هنگام ارتباط با سرویس احراز هویت. اتصال خود را بررسی کرده و دوباره تلاش کنید.'
+        : 'Network error while connecting to authentication. Please check your internet connection and try again.',
     };
   }
   if (msg.includes('Missing or insufficient permissions') || msg.includes('PERMISSION_DENIED')) {
@@ -189,6 +265,22 @@ export function formatGoogleAuthError(
       message: isFa
         ? 'احراز هویت انجام شد، اما دسترسی Firestore هنوز باز نشده است. قوانین فایل firestore.rules را در Firebase Console → Firestore Database → Rules منتشر (Publish) کنید.'
         : 'Authentication succeeded, but Firestore blocked profile access. Publish firestore.rules in Firebase Console → Firestore Database → Rules.',
+    };
+  }
+  if (msg.includes('No document to update') || msg.includes('NOT_FOUND')) {
+    return {
+      code: code || 'firestore/not-found',
+      message: isFa
+        ? 'اطلاعات اولیه پروفایل هنوز کامل نشده بود. صفحه را دوباره بارگذاری یا یک‌بار دیگر تلاش کنید.'
+        : 'Your initial profile record was not ready yet. Please refresh and try again.',
+    };
+  }
+  if (msg === 'errors.under18') {
+    return {
+      code: 'validation/under18',
+      message: isFa
+        ? 'برای استفاده از NearMe حداقل باید ۱۸ سال سن داشته باشید.'
+        : 'You must be at least 18 years old to use NearMe.',
     };
   }
   return { code: code || 'auth/unknown', message: msg || fallback };

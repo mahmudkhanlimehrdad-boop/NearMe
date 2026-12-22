@@ -180,6 +180,9 @@ export const zhTW = {
     readyToChatMatches: '可開始聊天的好友/配對',
     startNewChatHint: '發起新對話',
     conversationCleared: '訊息已清空，您隨時可以重新開始聊天。',
+    photoReady: '圖片已準備好傳送',
+    uploadingPhoto: '正在上傳圖片...',
+    emojis: '表情符號',
   },
   card: {
     matchedBadge: '好友 / 已配對',
@@ -495,5 +498,6 @@ export const zhTW = {
     generic: '發生錯誤，請再試一次。',
     actionFailed: '無法完成操作，請再試一次。',
     messageFailed: '訊息傳送失敗，請檢查網路連線後重試。',
+    storageNotConfigured: '無法上傳圖片，請確認已啟用 Firebase Storage 並部署存取規則。',
   },
 } as const;

@@ -69,6 +69,25 @@ export async function getAccountSettings(uid: string): Promise<AccountSettings |
   }
 }
 
+const ALLOWED_LANGUAGES: LanguageCode[] = ['fa', 'en', 'tr', 'ar', 'zh-CN', 'zh-TW'];
+
+function normalizeLanguageCode(lang: string | undefined): LanguageCode {
+  if (lang && ALLOWED_LANGUAGES.includes(lang as LanguageCode)) {
+    return lang as LanguageCode;
+  }
+  return 'en';
+}
+
+function buildSafeBirthDate(birthDate?: string): string {
+  if (birthDate && isAdult18Plus(birthDate)) return birthDate;
+  return '1998-01-01';
+}
+
+function buildSafeDisplayName(name?: string | null): string {
+  const cleanName = sanitizeText(name || '', 60);
+  return cleanName.length >= 2 ? cleanName : 'NearMe Member';
+}
+
 export async function initializeUserRecords(params: {
   uid: string;
   displayName: string;
@@ -81,6 +100,8 @@ export async function initializeUserRecords(params: {
   }
   const age = calculateAge(params.birthDate);
   const now = serverTimestamp();
+  const safeLanguage = normalizeLanguageCode(params.language);
+  const safeDisplayName = buildSafeDisplayName(params.displayName);
   const batch = writeBatch(db);
 
   batch.set(doc(db, 'users', params.uid), {
@@ -97,9 +118,6 @@ export async function initializeUserRecords(params: {
     createdAt: now,
     updatedAt: now,
   });
-
-  const cleanName = sanitizeText(params.displayName, 60);
-  const safeDisplayName = cleanName.length >= 2 ? cleanName : 'NearMe Member';
 
   batch.set(doc(db, 'profiles', params.uid), {
     uid: params.uid,
@@ -149,7 +167,7 @@ export async function initializeUserRecords(params: {
 
   batch.set(doc(db, 'users', params.uid, 'private_data', 'account_settings'), {
     uid: params.uid,
-    preferredLanguage: params.language,
+    preferredLanguage: safeLanguage,
     theme: 'dark',
     notifications: {
       matches: true,
@@ -166,6 +184,145 @@ export async function initializeUserRecords(params: {
 
   try {
     await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `users/${params.uid}`);
+  }
+}
+
+export async function ensureUserRecords(params: {
+  uid: string;
+  displayName?: string | null;
+  email?: string | null;
+  birthDate?: string;
+  emailVerified: boolean;
+  language: LanguageCode;
+}): Promise<{ account: UserAccount | null; createdAny: boolean }> {
+  const userRef = doc(db, 'users', params.uid);
+  const profileRef = doc(db, 'profiles', params.uid);
+  const prefsRef = doc(db, 'preferences', params.uid);
+  const contactRef = doc(db, 'users', params.uid, 'private_data', 'contact_information');
+  const settingsRef = doc(db, 'users', params.uid, 'private_data', 'account_settings');
+
+  try {
+    const [userSnap, profileSnap, prefsSnap, contactSnap, settingsSnap] = await Promise.all([
+      getDoc(userRef),
+      getDoc(profileRef),
+      getDoc(prefsRef),
+      getDoc(contactRef),
+      getDoc(settingsRef),
+    ]);
+
+    const missingAny =
+      !userSnap.exists() ||
+      !profileSnap.exists() ||
+      !prefsSnap.exists() ||
+      !contactSnap.exists() ||
+      !settingsSnap.exists();
+
+    if (!missingAny) {
+      return { account: userSnap.data() as UserAccount, createdAny: false };
+    }
+
+    const existingAccount = userSnap.exists() ? (userSnap.data() as UserAccount) : null;
+    const birthDate = buildSafeBirthDate(params.birthDate || existingAccount?.birthDate);
+    const age = calculateAge(birthDate);
+    const emailPrefix = params.email ? params.email.split('@')[0] : '';
+    const safeDisplayName = buildSafeDisplayName(params.displayName || emailPrefix);
+    const safeLanguage = normalizeLanguageCode(params.language);
+    const now = serverTimestamp();
+    const batch = writeBatch(db);
+
+    if (!userSnap.exists()) {
+      batch.set(userRef, {
+        uid: params.uid,
+        role: 'user',
+        accountStatus: 'active',
+        membershipTier: 'free',
+        emailVerified: params.emailVerified,
+        phoneVerified: false,
+        selfieVerificationStatus: 'none',
+        ageConfirmed18Plus: true,
+        birthDate,
+        onboardingCompleted: false,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
+    if (!profileSnap.exists()) {
+      batch.set(profileRef, {
+        uid: params.uid,
+        displayName: safeDisplayName,
+        birthDate,
+        age,
+        gender: 'other',
+        preferredGender: 'everyone',
+        country: 'International',
+        city: 'Global',
+        biography: '',
+        occupation: '',
+        interests: [],
+        hobbies: [],
+        languages: ['English'],
+        relationshipGoals: 'undecided',
+        mainPhotoUrl: '',
+        mainPhotoVisibility: 'public',
+        verificationStatus: 'unverified',
+        profileVisibility: 'public',
+        accountStatus: 'active',
+        isOnline: true,
+        lastActiveAt: now,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
+    if (!prefsSnap.exists()) {
+      batch.set(prefsRef, {
+        uid: params.uid,
+        minimumAge: 18,
+        maximumAge: 45,
+        preferredGender: 'everyone',
+        preferredCountry: '',
+        preferredCity: '',
+        preferredLanguages: [],
+        preferredInterests: [],
+        relationshipGoals: '',
+        searchRadiusKm: 10,
+        nearbyEnabled: false,
+        updatedAt: now,
+      });
+    }
+
+    if (!contactSnap.exists()) {
+      batch.set(contactRef, createDefaultContactInformation(params.uid, now));
+    }
+
+    if (!settingsSnap.exists()) {
+      batch.set(settingsRef, {
+        uid: params.uid,
+        preferredLanguage: safeLanguage,
+        theme: 'dark',
+        notifications: {
+          matches: true,
+          messages: true,
+          likes: true,
+          verification: true,
+          subscriptions: true,
+          security: true,
+          browserPush: false,
+        },
+        consentGdpr: true,
+        updatedAt: now,
+      });
+    }
+
+    await batch.commit();
+    const updatedUserSnap = userSnap.exists() ? userSnap : await getDoc(userRef);
+    return {
+      account: updatedUserSnap.exists() ? (updatedUserSnap.data() as UserAccount) : null,
+      createdAny: true,
+    };
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `users/${params.uid}`);
   }

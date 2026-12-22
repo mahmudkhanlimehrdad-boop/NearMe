@@ -185,6 +185,9 @@ export const en = {
     readyToChatMatches: 'Matches Ready to Chat',
     startNewChatHint: 'Start a new conversation',
     conversationCleared: 'Messages cleared. You can start chatting again anytime.',
+    photoReady: 'Photo ready to send',
+    uploadingPhoto: 'Uploading photo...',
+    emojis: 'Emojis',
   },
   card: {
     matchedBadge: 'Friend / Match',
@@ -500,6 +503,7 @@ export const en = {
     generic: 'Something went wrong. Please try again.',
     actionFailed: 'Could not complete that action. Please try again.',
     messageFailed: 'Could not send message. Please check your connection and try again.',
+    storageNotConfigured: 'Could not upload image. Please make sure Firebase Storage and its access rules are enabled.',
   },
   gmail: {
     title: 'Gmail Inbox',

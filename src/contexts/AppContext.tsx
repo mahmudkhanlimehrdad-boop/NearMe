@@ -1,13 +1,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   beforeAuthStateChanged,
+  createUserWithEmailAndPassword,
   getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
   onIdTokenChanged,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
   signOut,
+  updateProfile,
   type User,
 } from 'firebase/auth';
 import type {
@@ -31,11 +35,11 @@ import {
   type FirebaseConnectionState,
 } from '../services/firebase';
 import {
+  ensureUserRecords,
   getAccountSettings,
   getUserAccount,
   getUserPreferences,
   getUserProfile,
-  initializeUserRecords,
   updateAccountSettings,
 } from '../services/profileService';
 import { subscribeNotifications } from '../services/matchService';
@@ -70,6 +74,7 @@ interface AppContextValue {
   authLoading: boolean;
   firebaseStatus: FirebaseConnectionState;
   lastAuthError: GoogleAuthErrorDetail | null;
+  profileLoadError: GoogleAuthErrorDetail | null;
   gmailAccessToken: string | null;
   gmailConnected: boolean;
   account: UserAccount | null;
@@ -87,6 +92,13 @@ interface AppContextValue {
   changeLanguage: (lang: LanguageCode) => void;
   toggleTheme: () => void;
   refreshUserData: () => Promise<void>;
+  registerWithEmail: (params: {
+    displayName: string;
+    email: string;
+    birthDate: string;
+    password: string;
+  }) => Promise<GoogleSignInResult>;
+  loginWithEmail: (email: string, password: string) => Promise<GoogleSignInResult>;
   signInWithGoogle: (birthDate?: string) => Promise<GoogleSignInResult>;
   signInWithGoogleRedirect: () => Promise<void>;
   signInWithGmail: (birthDate?: string) => Promise<GoogleSignInResult>;
@@ -106,6 +118,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [authLoading, setAuthLoading] = useState(true);
   const [firebaseStatus, setFirebaseStatus] = useState<FirebaseConnectionState>('checking');
   const [lastAuthError, setLastAuthError] = useState<GoogleAuthErrorDetail | null>(null);
+  const [profileLoadError, setProfileLoadError] = useState<GoogleAuthErrorDetail | null>(null);
   const [gmailAccessToken, setGmailAccessToken] = useState<string | null>(() =>
     getCachedGmailAccessToken()
   );
@@ -125,6 +138,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const languageRef = useRef<LanguageCode>(language);
   languageRef.current = language;
   const popupInFlightRef = useRef(false);
+  const emailAuthInFlightRef = useRef(false);
 
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     if (typeof window !== 'undefined') {
@@ -165,42 +179,67 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void testConnection().then((res) => setFirebaseStatus(res.state));
   }, []);
 
-  const loadUserData = useCallback(async (): Promise<boolean> => {
-    const uid = auth.currentUser?.uid;
-    if (!uid) {
-      setAccount(null);
-      setProfile(null);
-      setPreferences(null);
-      setSettings(null);
-      return true;
-    }
-    try {
-      const [acc, prof, prefs, sett] = await Promise.all([
-        getUserAccount(uid),
-        getUserProfile(uid),
-        getUserPreferences(uid),
-        getAccountSettings(uid),
-      ]);
-      setAccount(acc);
-      setProfile(prof);
-      setPreferences(prefs);
-      setSettings(sett);
-      if (sett?.preferredLanguage) {
-        setLanguage(sett.preferredLanguage);
-        setAppLanguage(sett.preferredLanguage);
+  const loadUserData = useCallback(
+    async (options?: { allowAutoHeal?: boolean; birthDate?: string; displayName?: string }): Promise<boolean> => {
+      const currentUser = auth.currentUser;
+      const uid = currentUser?.uid;
+      if (!uid || !currentUser) {
+        setAccount(null);
+        setProfile(null);
+        setPreferences(null);
+        setSettings(null);
+        setProfileLoadError(null);
+        return true;
       }
-      if (sett?.theme) {
-        setTheme(sett.theme);
+      try {
+        let [acc, prof, prefs, sett] = await Promise.all([
+          getUserAccount(uid),
+          getUserProfile(uid),
+          getUserPreferences(uid),
+          getAccountSettings(uid),
+        ]);
+
+        const missingCore = !acc || !prof || !prefs || !sett;
+        if (missingCore && options?.allowAutoHeal !== false && !emailAuthInFlightRef.current) {
+          await ensureUserRecords({
+            uid,
+            displayName: options?.displayName || currentUser.displayName,
+            email: currentUser.email,
+            birthDate: options?.birthDate,
+            emailVerified: currentUser.emailVerified,
+            language: languageRef.current,
+          });
+          [acc, prof, prefs, sett] = await Promise.all([
+            getUserAccount(uid),
+            getUserProfile(uid),
+            getUserPreferences(uid),
+            getAccountSettings(uid),
+          ]);
+        }
+
+        setAccount(acc);
+        setProfile(prof);
+        setPreferences(prefs);
+        setSettings(sett);
+        setProfileLoadError(null);
+        if (sett?.preferredLanguage) {
+          setLanguage(sett.preferredLanguage);
+          setAppLanguage(sett.preferredLanguage);
+        }
+        if (sett?.theme) {
+          setTheme(sett.theme);
+        }
+        return true;
+      } catch (err) {
+        logFirebaseAuthError('refreshUserData', err);
+        setProfileLoadError(
+          formatGoogleAuthError(err, languageRef.current, 'Failed to load profile from Firestore')
+        );
+        return false;
       }
-      return true;
-    } catch (err) {
-      logFirebaseAuthError('refreshUserData', err);
-      setLastAuthError(
-        formatGoogleAuthError(err, languageRef.current, 'Failed to load profile from Firestore')
-      );
-      return false;
-    }
-  }, []);
+    },
+    []
+  );
 
   const refreshUserData = useCallback(async (): Promise<void> => {
     await loadUserData();
@@ -208,20 +247,110 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const finalizeGoogleUser = useCallback(
     async (user: User, birthDate = '1998-01-01'): Promise<'/nearby' | '/onboarding'> => {
-      const existing = await getUserAccount(user.uid);
-      if (!existing) {
-        await initializeUserRecords({
-          uid: user.uid,
-          displayName: user.displayName || 'NearMe Member',
-          birthDate,
-          emailVerified: user.emailVerified,
+      const { account: ensuredAccount } = await ensureUserRecords({
+        uid: user.uid,
+        displayName: user.displayName,
+        email: user.email,
+        birthDate,
+        emailVerified: user.emailVerified,
+        language: languageRef.current,
+      });
+      await loadUserData({ allowAutoHeal: false });
+      return ensuredAccount?.onboardingCompleted ? '/nearby' : '/onboarding';
+    },
+    [loadUserData]
+  );
+
+  const registerWithEmail = useCallback(
+    async (params: {
+      displayName: string;
+      email: string;
+      birthDate: string;
+      password: string;
+    }): Promise<GoogleSignInResult> => {
+      if (emailAuthInFlightRef.current) {
+        return { ok: false };
+      }
+      setLastAuthError(null);
+      setProfileLoadError(null);
+      emailAuthInFlightRef.current = true;
+      const normalizedEmail = params.email.trim().toLowerCase();
+      const cleanName = params.displayName.trim();
+
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, normalizedEmail, params.password);
+        await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
+        void sendEmailVerification(cred.user).catch(() => {});
+
+        await ensureUserRecords({
+          uid: cred.user.uid,
+          displayName: cleanName,
+          email: normalizedEmail,
+          birthDate: params.birthDate,
+          emailVerified: cred.user.emailVerified,
           language: languageRef.current,
         });
+
+        await loadUserData({ allowAutoHeal: false });
+        return { ok: true, redirectTo: '/onboarding' };
+      } catch (err) {
+        logFirebaseAuthError('registerWithEmail', err);
+        const formatted = formatGoogleAuthError(
+          err,
+          languageRef.current,
+          'Registration failed',
+          undefined,
+          'email'
+        );
+        setLastAuthError(formatted);
+        return { ok: false, error: formatted };
+      } finally {
+        emailAuthInFlightRef.current = false;
       }
-      await refreshUserData();
-      return existing?.onboardingCompleted ? '/nearby' : '/onboarding';
     },
-    [refreshUserData]
+    [loadUserData]
+  );
+
+  const loginWithEmail = useCallback(
+    async (email: string, password: string): Promise<GoogleSignInResult> => {
+      if (emailAuthInFlightRef.current) {
+        return { ok: false };
+      }
+      setLastAuthError(null);
+      setProfileLoadError(null);
+      emailAuthInFlightRef.current = true;
+      const normalizedEmail = email.trim().toLowerCase();
+
+      try {
+        const cred = await signInWithEmailAndPassword(auth, normalizedEmail, password);
+        const { account: ensuredAccount } = await ensureUserRecords({
+          uid: cred.user.uid,
+          displayName: cred.user.displayName,
+          email: cred.user.email || normalizedEmail,
+          emailVerified: cred.user.emailVerified,
+          language: languageRef.current,
+        });
+        await loadUserData({ allowAutoHeal: false });
+        return {
+          ok: true,
+          redirectTo: ensuredAccount?.onboardingCompleted ? '/nearby' : '/onboarding',
+        };
+      } catch (err) {
+        logFirebaseAuthError('loginWithEmail', err);
+        const formatted = formatGoogleAuthError(
+          err,
+          languageRef.current,
+          'Sign-in failed',
+          undefined,
+          'email'
+        );
+        setLastAuthError(formatted);
+        return { ok: false, error: formatted };
+      } finally {
+        emailAuthInFlightRef.current = false;
+      }
+    },
+    [loadUserData]
   );
 
   // Comprehensive Firebase Authentication event listeners & redirect completion
@@ -278,6 +407,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
         setFirebaseUser(user);
         if (user) {
+          if (emailAuthInFlightRef.current) {
+            if (active) setAuthLoading(false);
+            return;
+          }
           const loaded = await loadUserData();
           if (active && loaded) {
             setLastAuthError(null);
@@ -289,6 +422,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setProfile(null);
           setPreferences(null);
           setSettings(null);
+          setProfileLoadError(null);
           setNotifications([]);
           setUnreadMessagesCount(0);
         }
@@ -346,6 +480,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       })
       .catch((err) => {
+        const details = extractFirebaseAuthErrorDetails(err);
+        if (details.code === 'auth/no-auth-event') {
+          return;
+        }
         logFirebaseAuthError('getRedirectResult', err);
         if (active) {
           setLastAuthError(
@@ -417,7 +555,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         logFirebaseAuthError('signInWithGoogle', err);
         const details = extractFirebaseAuthErrorDetails(err);
         const inIframe = isEmbeddedIframe();
-        if (details.isPopupBlocked && !inIframe) {
+        if (
+          (details.isPopupBlocked || details.code === 'auth/web-storage-unsupported') &&
+          !inIframe
+        ) {
           try {
             await signInWithRedirect(configuredAuth, provider);
             return { ok: false };
@@ -481,7 +622,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         logFirebaseAuthError('signInWithGmail', err);
         const details = extractFirebaseAuthErrorDetails(err);
         const inIframe = isEmbeddedIframe();
-        if (details.isPopupBlocked && !inIframe) {
+        if (
+          (details.isPopupBlocked || details.code === 'auth/web-storage-unsupported') &&
+          !inIframe
+        ) {
           try {
             await signInWithRedirect(configuredAuth, provider);
             return { ok: false };
@@ -650,6 +794,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         authLoading,
         firebaseStatus,
         lastAuthError,
+        profileLoadError,
         gmailAccessToken,
         gmailConnected: Boolean(gmailAccessToken),
         account,
@@ -667,6 +812,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         changeLanguage,
         toggleTheme,
         refreshUserData,
+        registerWithEmail,
+        loginWithEmail,
         signInWithGoogle,
         signInWithGoogleRedirect,
         signInWithGmail,

@@ -14,7 +14,7 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { getDownloadURL, ref, uploadBytesResumable } from 'firebase/storage';
 import type { ChatMessage, Conversation, MatchRecord, UserProfile } from '../types/nearme';
 import { sanitizeText } from '../utils/validation';
 import { db, handleFirestoreError, OperationType, storage } from './firebase';
@@ -158,32 +158,146 @@ export async function ensureConversation(
   }
 }
 
+function isSupportedImageFile(file: File): boolean {
+  if (file.type && file.type.startsWith('image/')) return true;
+  return /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name);
+}
+
+async function compressChatImage(
+  file: File
+): Promise<{ blob: Blob; contentType: 'image/webp' | 'image/jpeg'; ext: 'webp' | 'jpg' }> {
+  if (!isSupportedImageFile(file)) {
+    throw new Error('errors.invalidImageType');
+  }
+
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    const finalizeBlob = (canvas: HTMLCanvasElement, mime: 'image/webp' | 'image/jpeg', ext: 'webp' | 'jpg', quality: number) => {
+      canvas.toBlob(
+        (blob) => {
+          if (blob) {
+            if (blob.size <= 8 * 1024 * 1024) {
+              resolve({ blob, contentType: mime, ext });
+            } else if (quality > 0.55) {
+              finalizeBlob(canvas, 'image/jpeg', 'jpg', 0.55);
+            } else {
+              reject(new Error('errors.imageTooLarge'));
+            }
+          } else if (mime === 'image/webp') {
+            finalizeBlob(canvas, 'image/jpeg', 'jpg', 0.82);
+          } else {
+            reject(new Error('errors.invalidImageType'));
+          }
+        },
+        mime,
+        quality
+      );
+    };
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const maxDim = 1280;
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        if (width >= height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, width);
+      canvas.height = Math.max(1, height);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('errors.messageFailed'));
+        return;
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      finalizeBlob(canvas, 'image/webp', 'webp', 0.82);
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      // Fallback: if browser cannot decode into canvas (rare), upload raw only if rule-compliant
+      if (
+        ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) &&
+        file.size <= 8 * 1024 * 1024
+      ) {
+        const ext = file.type === 'image/webp' ? 'webp' : 'jpg';
+        resolve({
+          blob: file,
+          contentType: file.type === 'image/webp' ? 'image/webp' : 'image/jpeg',
+          ext,
+        });
+      } else {
+        reject(new Error('errors.invalidImageType'));
+      }
+    };
+
+    img.src = objectUrl;
+  });
+}
+
 export async function sendChatMessage(params: {
   conversation: Conversation;
   senderUid: string;
   senderName: string;
   text?: string;
   imageFile?: File;
+  onUploadProgress?: (pct: number) => void;
 }): Promise<void> {
-  const { conversation, senderUid, senderName, text, imageFile } = params;
+  const { conversation, senderUid, senderName, text, imageFile, onUploadProgress } = params;
   const recipientUid = conversation.userA === senderUid ? conversation.userB : conversation.userA;
   const cleanText = sanitizeText(text || '', 2000);
   if (!cleanText && !imageFile) return;
 
   let imageUrl = '';
   if (imageFile) {
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(imageFile.type)) {
-      throw new Error('errors.invalidImageType');
-    }
-    if (imageFile.size > 8 * 1024 * 1024) {
-      throw new Error('errors.imageTooLarge');
-    }
+    const compressed = await compressChatImage(imageFile);
+    const objectName = `img_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${compressed.ext}`;
     const fileRef = ref(
       storage,
-      `conversations/${conversation.conversationId}/attachments/${senderUid}/${Date.now()}_${imageFile.name}`
+      `conversations/${conversation.conversationId}/attachments/${senderUid}/${objectName}`
     );
-    await uploadBytes(fileRef, imageFile, { contentType: imageFile.type });
-    imageUrl = await getDownloadURL(fileRef);
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const task = uploadBytesResumable(fileRef, compressed.blob, {
+          contentType: compressed.contentType,
+        });
+        task.on(
+          'state_changed',
+          (snap) => {
+            if (onUploadProgress && snap.totalBytes > 0) {
+              onUploadProgress(Math.round((snap.bytesTransferred / snap.totalBytes) * 100));
+            }
+          },
+          reject,
+          () => resolve()
+        );
+      });
+      imageUrl = await getDownloadURL(fileRef);
+    } catch (uploadErr) {
+      const code =
+        uploadErr && typeof uploadErr === 'object' && 'code' in uploadErr
+          ? String(uploadErr.code)
+          : '';
+      const msg = uploadErr instanceof Error ? uploadErr.message : '';
+      if (
+        code.startsWith('storage/') ||
+        msg.toLowerCase().includes('storage') ||
+        msg.toLowerCase().includes('cors') ||
+        msg.toLowerCase().includes('bucket')
+      ) {
+        throw new Error('errors.storageNotConfigured');
+      }
+      throw uploadErr;
+    }
   }
 
   const convRef = doc(db, 'conversations', conversation.conversationId);

@@ -50,7 +50,15 @@ import {
   unmatchUser,
 } from '../../services/matchService';
 
-const QUICK_EMOJIS = ['👋', '😊', '✨', '❤️', '☕', '🌍', '🎵', '🙌'];
+const CHAT_EMOJIS = [
+  '👋', '😊', '😄', '🥰', '😍', '😘', '😉', '😌',
+  '🤗', '🤩', '😂', '🤣', '🥹', '😇', '🤔', '😏',
+  '😎', '🥳', '😴', '🙏', '❤️', '🩷', '💖', '💘',
+  '💕', '🫶', '👍', '👏', '🙌', '🤝', '✌️', '🤞',
+  '🔥', '✨', '⭐', '💯', '☕', '🍵', '🍽️', '🍕',
+  '🍰', '🍫', '🌹', '💐', '🎵', '🎧', '🎬', '📚',
+  '✈️', '🌍', '🏖️', '🌇', '🌙', '☀️', '🎉', '🎁',
+];
 
 export const MessagesPage: React.FC = () => {
   const { t } = useTranslation();
@@ -71,6 +79,10 @@ export const MessagesPage: React.FC = () => {
   const [peers, setPeers] = useState<Record<string, UserProfile | null>>({});
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
+  const [pendingImage, setPendingImage] = useState<File | null>(null);
+  const [pendingImagePreview, setPendingImagePreview] = useState('');
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [lightboxUrl, setLightboxUrl] = useState('');
   const [sending, setSending] = useState(false);
   const [showEmojis, setShowEmojis] = useState(false);
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
@@ -83,6 +95,19 @@ export const MessagesPage: React.FC = () => {
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const typingTimeoutRef = useRef<number | null>(null);
   const toastTimeoutRef = useRef<number | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+
+  const clearPendingImage = () => {
+    setPendingImage(null);
+    setPendingImagePreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return '';
+    });
+    setUploadProgress(null);
+    if (imageInputRef.current) {
+      imageInputRef.current.value = '';
+    }
+  };
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -101,6 +126,12 @@ export const MessagesPage: React.FC = () => {
       if (toastTimeoutRef.current) window.clearTimeout(toastTimeoutRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (pendingImagePreview) URL.revokeObjectURL(pendingImagePreview);
+    };
+  }, [pendingImagePreview]);
 
   const refreshSidebarLists = async (uid: string) => {
     const [reqs, matches] = await Promise.all([
@@ -166,6 +197,8 @@ export const MessagesPage: React.FC = () => {
   }, [conversationId, firebaseUser, matchedConv]);
 
   useEffect(() => {
+    clearPendingImage();
+    setShowEmojis(false);
     if (!activeConv || !firebaseUser) {
       setMessages([]);
       setIntroNote(null);
@@ -202,49 +235,60 @@ export const MessagesPage: React.FC = () => {
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeConv || !firebaseUser || !profile || !text.trim()) return;
+    if (!activeConv || !firebaseUser || !profile || (!text.trim() && !pendingImage)) return;
     const msgText = text;
+    const imageFile = pendingImage || undefined;
     setErrorMsg('');
     setShowEmojis(false);
     setSending(true);
+    if (imageFile) setUploadProgress(0);
     try {
       await sendChatMessage({
         conversation: activeConv,
         senderUid: firebaseUser.uid,
         senderName: profile.displayName,
         text: msgText,
+        imageFile,
+        onUploadProgress: imageFile ? setUploadProgress : undefined,
       });
       setText('');
-    } catch {
-      setErrorMsg(t('errors.messageFailed'));
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !activeConv || !firebaseUser || !profile) return;
-    setErrorMsg('');
-    setSending(true);
-    try {
-      await sendChatMessage({
-        conversation: activeConv,
-        senderUid: firebaseUser.uid,
-        senderName: profile.displayName,
-        imageFile: file,
-      });
+      clearPendingImage();
     } catch (err) {
       const code = err instanceof Error ? err.message : '';
-      if (code === 'errors.invalidImageType' || code === 'errors.imageTooLarge') {
+      if (
+        code === 'errors.invalidImageType' ||
+        code === 'errors.imageTooLarge' ||
+        code === 'errors.storageNotConfigured'
+      ) {
         setErrorMsg(t(code));
       } else {
         setErrorMsg(t('errors.messageFailed'));
       }
     } finally {
       setSending(false);
-      e.target.value = '';
+      setUploadProgress(null);
     }
+  };
+
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErrorMsg('');
+    const isImg =
+      (file.type && file.type.startsWith('image/')) ||
+      /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name);
+    if (!isImg) {
+      setErrorMsg(t('errors.invalidImageType'));
+      e.target.value = '';
+      return;
+    }
+    setPendingImage(file);
+    setPendingImagePreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return URL.createObjectURL(file);
+    });
+    setShowEmojis(false);
+    e.target.value = '';
   };
 
   const handleAcceptIncomingReq = async (peer: UserProfile) => {
@@ -349,7 +393,7 @@ export const MessagesPage: React.FC = () => {
 
   return (
     <AppShell>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+      <div className="max-w-6xl mx-auto px-2.5 sm:px-6 py-3 sm:py-6">
         {!isOnline && (
           <div className="mb-4 p-3 rounded-xl bg-[#F2B749]/15 border border-[#F2B749]/30 text-xs text-[#F2B749]">
             {t('messages.offlineNotice')}
@@ -576,7 +620,7 @@ export const MessagesPage: React.FC = () => {
 
           {/* Chat Thread */}
           <section
-            className={`min-w-0 md:col-span-2 rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 overflow-hidden flex-col ${
+            className={`min-w-0 w-full max-w-full md:col-span-2 rounded-2xl sm:rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 overflow-hidden flex-col min-h-[440px] max-h-[calc(100dvh-10.5rem)] md:max-h-[78vh] md:min-h-[70vh] ${
               activeConv || (loadingConv && conversationId) ? 'flex' : 'hidden md:flex'
             }`}
           >
@@ -670,7 +714,7 @@ export const MessagesPage: React.FC = () => {
                 </div>
 
                 {/* Messages */}
-                <div className="flex-1 p-4 space-y-3 overflow-y-auto max-h-[55vh]">
+                <div className="flex-1 min-h-0 p-3 sm:p-4 space-y-3 overflow-y-auto">
                   {introNote && !messages.some((m) => m.text === introNote.text) && (
                     <div
                       className={`flex ${
@@ -712,11 +756,17 @@ export const MessagesPage: React.FC = () => {
                             }`}
                           >
                             {m.imageUrl && (
-                              <img
-                                src={m.imageUrl}
-                                alt="Attachment"
-                                className="max-h-56 rounded-xl object-cover"
-                              />
+                              <button
+                                type="button"
+                                onClick={() => setLightboxUrl(m.imageUrl || '')}
+                                className="block rounded-xl overflow-hidden focus:outline-none focus:ring-2 focus:ring-white/60"
+                              >
+                                <img
+                                  src={m.imageUrl}
+                                  alt="Attachment"
+                                  className="max-h-56 w-auto rounded-xl object-cover"
+                                />
+                              </button>
                             )}
                             {m.text && <p className="whitespace-pre-wrap break-words">{m.text}</p>}
                             {mine && (
@@ -742,15 +792,57 @@ export const MessagesPage: React.FC = () => {
                   <div ref={bottomRef} />
                 </div>
 
+                {/* Selected Photo Preview */}
+                {pendingImage && pendingImagePreview && (
+                  <div className="px-3 py-2 border-t border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#131823] flex items-center gap-3">
+                    <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-[#202737] shrink-0">
+                      <img
+                        src={pendingImagePreview}
+                        alt={pendingImage.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <p className="text-xs font-medium truncate">
+                        {uploadProgress !== null ? t('messages.uploadingPhoto') : t('messages.photoReady')}
+                      </p>
+                      {uploadProgress !== null ? (
+                        <div className="h-1.5 rounded-full bg-slate-200 dark:bg-[#202737] overflow-hidden">
+                          <div
+                            className="h-full bg-[#FF5277] transition-all"
+                            style={{ width: `${uploadProgress}%` }}
+                          />
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-slate-500 dark:text-[#A7AFBF] truncate">
+                          {pendingImage.name}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={sending}
+                      onClick={clearPendingImage}
+                      aria-label={t('common.close')}
+                      className="p-1.5 rounded-lg text-slate-500 dark:text-[#A7AFBF] hover:bg-slate-200 dark:hover:bg-white/10 disabled:opacity-40 shrink-0"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+
                 {/* Emoji Popover */}
                 {showEmojis && (
-                  <div className="px-4 py-2 border-t border-slate-200 dark:border-white/10 flex flex-wrap gap-2 bg-slate-50 dark:bg-[#131823]">
-                    {QUICK_EMOJIS.map((em) => (
+                  <div
+                    aria-label={t('messages.emojis')}
+                    className="p-2.5 border-t border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#131823] max-h-44 overflow-y-auto grid grid-cols-8 sm:grid-cols-10 gap-1"
+                  >
+                    {CHAT_EMOJIS.map((em) => (
                       <button
                         key={em}
                         type="button"
                         onClick={() => setText((prev) => `${prev}${em}`)}
-                        className="text-lg hover:scale-110 transition-transform"
+                        className="h-9 rounded-lg text-xl hover:bg-slate-200/70 dark:hover:bg-white/10 active:scale-95 transition flex items-center justify-center"
                       >
                         {em}
                       </button>
@@ -761,47 +853,59 @@ export const MessagesPage: React.FC = () => {
                 {/* Input Bar */}
                 <form
                   onSubmit={handleSend}
-                  className="p-2.5 sm:p-3 border-t border-slate-200 dark:border-white/10 flex items-center gap-1.5 sm:gap-2 min-w-0"
+                  className="p-2 sm:p-3 border-t border-slate-200 dark:border-white/10 grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-1.5 sm:gap-2 w-full bg-white dark:bg-[#171C28]"
                 >
                   <button
                     type="button"
                     onClick={() => setShowEmojis((v) => !v)}
-                    className="shrink-0 p-2 sm:p-2.5 rounded-xl text-slate-500 dark:text-[#A7AFBF] hover:bg-slate-100 dark:hover:bg-white/5"
-                    aria-label="Emoji"
+                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-colors ${
+                      showEmojis
+                        ? 'bg-[#FF5277]/15 text-[#FF5277]'
+                        : 'text-slate-500 dark:text-[#A7AFBF] hover:bg-slate-100 dark:hover:bg-white/5'
+                    }`}
+                    aria-label={t('messages.emojis')}
+                    title={t('messages.emojis')}
                   >
                     <Smile className="w-5 h-5" />
                   </button>
 
-                  <label
-                    className="shrink-0 p-2 sm:p-2.5 rounded-xl text-slate-500 dark:text-[#A7AFBF] hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer"
+                  <button
+                    type="button"
+                    onClick={() => imageInputRef.current?.click()}
+                    disabled={!isOnline || sending}
+                    className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-slate-500 dark:text-[#A7AFBF] hover:bg-slate-100 dark:hover:bg-white/5 disabled:opacity-50 flex items-center justify-center"
                     aria-label={t('messages.attachImage')}
+                    title={t('messages.attachImage')}
                   >
                     <ImagePlus className="w-5 h-5" />
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      className="hidden"
-                      onChange={handleImageUpload}
-                      disabled={sending}
-                    />
-                  </label>
+                  </button>
+
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    onChange={handleImageSelect}
+                    disabled={!isOnline || sending}
+                  />
 
                   <input
                     type="text"
+                    size={1}
                     value={text}
                     onChange={(e) => handleTyping(e.target.value)}
                     placeholder={t('messages.typePlaceholder')}
                     disabled={!isOnline || sending}
-                    className="flex-1 min-w-0 px-3 sm:px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5277]"
+                    className="w-full min-w-0 h-10 px-3 sm:px-3.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5277]"
                   />
 
                   <button
                     type="submit"
-                    disabled={!isOnline || sending || !text.trim()}
+                    disabled={!isOnline || sending || (!text.trim() && !pendingImage)}
                     aria-label={t('messages.send')}
-                    className="shrink-0 px-3 sm:px-4 py-2.5 rounded-xl bg-[#FF5277] text-white text-xs font-semibold hover:bg-[#FF5277]/90 disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+                    className="h-10 px-3 sm:px-4 rounded-xl bg-[#FF5277] text-white text-xs font-semibold hover:bg-[#FF5277]/90 disabled:opacity-50 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
-                    <Send className="w-4 h-4 rtl:rotate-180" />
+                    <Send className="w-4 h-4 rtl:rotate-180 shrink-0" />
                     <span className="hidden sm:inline">{t('messages.send')}</span>
                   </button>
                 </form>
@@ -840,6 +944,30 @@ export const MessagesPage: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        )}
+        {/* Photo Lightbox */}
+        {lightboxUrl && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setLightboxUrl('')}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxUrl('')}
+              aria-label={t('common.close')}
+              className="absolute top-4 end-4 p-2 rounded-full bg-white/15 text-white hover:bg-white/25"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <img
+              src={lightboxUrl}
+              alt="Attachment"
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[85dvh] max-w-full rounded-2xl object-contain"
+            />
           </div>
         )}
       </div>

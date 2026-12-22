@@ -181,6 +181,9 @@ export const tr = {
     readyToChatMatches: 'Sohbete Hazır Eşleşmeler',
     startNewChatHint: 'Yeni sohbet başlat',
     conversationCleared: 'Mesajlar silindi. İstediğiniz zaman yeniden sohbet başlatabilirsiniz.',
+    photoReady: 'Fotoğraf gönderilmeye hazır',
+    uploadingPhoto: 'Fotoğraf yükleniyor...',
+    emojis: 'Emojiler',
   },
   card: {
     matchedBadge: 'Arkadaş / Eşleşme',
@@ -496,5 +499,6 @@ export const tr = {
     generic: 'Bir hata oluştu. Lütfen tekrar deneyin.',
     actionFailed: 'İşlem tamamlanamadı. Lütfen tekrar deneyin.',
     messageFailed: 'Mesaj gönderilemedi. Bağlantınızı kontrol edip tekrar deneyin.',
+    storageNotConfigured: 'Fotoğraf yüklenemedi. Firebase Storage ve erişim kurallarının etkin olduğundan emin olun.',
   },
 } as const;

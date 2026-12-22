@@ -317,6 +317,54 @@ test('Firebase Auth error parser captures popup-closed-by-user, unauthorized-dom
   const rulesErr = new Error('Missing or insufficient permissions.');
   const formattedRules = formatGoogleAuthError(rulesErr, 'fa', 'fallback');
   assert.equal(formattedRules.isFirestoreRulesIssue, true);
+
+  const wrappedRulesErr = new Error(JSON.stringify({ error: 'PERMISSION_DENIED: Missing or insufficient permissions.', path: 'users/u1' }));
+  const formattedWrapped = formatGoogleAuthError(wrappedRulesErr, 'fa', 'fallback');
+  assert.equal(formattedWrapped.isFirestoreRulesIssue, true);
+
+  const invalidLogin = formatGoogleAuthError(
+    Object.assign(new Error('auth/invalid-login-credentials'), { code: 'auth/invalid-login-credentials' }),
+    'fa',
+    'fallback',
+    undefined,
+    'email'
+  );
+  assert.equal(invalidLogin.code, 'auth/invalid-login-credentials');
+  assert.ok(invalidLogin.message.includes('رمز عبور'));
+
+  const disabledErr = formatGoogleAuthError(
+    Object.assign(new Error('auth/user-disabled'), { code: 'auth/user-disabled' }),
+    'en',
+    'fallback',
+    undefined,
+    'email'
+  );
+  assert.ok(disabledErr.message.includes('disabled'));
+
+  const dupEmail = formatGoogleAuthError(
+    Object.assign(new Error('auth/email-already-in-use'), { code: 'auth/email-already-in-use' }),
+    'fa',
+    'fallback',
+    undefined,
+    'email'
+  );
+  assert.equal(dupEmail.isEmailAlreadyInUse, true);
+
+  const missingPw = formatGoogleAuthError(
+    Object.assign(new Error('auth/missing-password'), { code: 'auth/missing-password' }),
+    'fa',
+    'fallback',
+    undefined,
+    'email'
+  );
+  assert.equal(missingPw.code, 'auth/missing-password');
+
+  const notFound = formatGoogleAuthError(
+    new Error(JSON.stringify({ error: 'No document to update: profiles/u1' })),
+    'fa',
+    'fallback'
+  );
+  assert.equal(notFound.code, 'firestore/not-found');
 });
 
 test('Firebase credentials resolve from firebase-applet-config.json with valid authDomain', () => {

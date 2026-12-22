@@ -181,6 +181,9 @@ export const ar = {
     readyToChatMatches: 'تطابقات جاهزة للمحادثة',
     startNewChatHint: 'ابدأ محادثة جديدة',
     conversationCleared: 'تم مسح الرسائل. يمكنك بدء المحادثة مجدداً في أي وقت.',
+    photoReady: 'الصورة جاهزة للإرسال',
+    uploadingPhoto: 'جارٍ رفع الصورة...',
+    emojis: 'الرموز التعبيرية',
   },
   card: {
     matchedBadge: 'صديق / تطابق',
@@ -496,5 +499,6 @@ export const ar = {
     generic: 'حدث خطأ. يرجى المحاولة مرة أخرى.',
     actionFailed: 'تعذّر إتمام الإجراء. يرجى المحاولة مرة أخرى.',
     messageFailed: 'تعذّر إرسال الرسالة. تحقق من اتصالك وحاول مجدداً.',
+    storageNotConfigured: 'تعذّر رفع الصورة. تأكد من تفعيل Firebase Storage ونشر قواعد الوصول الخاصة به.',
   },
 } as const;

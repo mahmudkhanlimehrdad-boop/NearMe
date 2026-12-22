@@ -6,6 +6,7 @@ import type { Gender, PreferredGender, RelationshipGoal } from '../../types/near
 import { useApp } from '../../contexts/AppContext';
 import {
   completeOnboarding,
+  ensureUserRecords,
   updateAccountSettings,
   updateUserPreferences,
   updateUserProfile,
@@ -17,13 +18,14 @@ import {
   isAdult18Plus,
   SUPPORTED_PROFILE_LANGUAGES,
 } from '../../utils/validation';
+import { formatGoogleAuthError } from '../../utils/authErrors';
 import { NearMeLogo } from '../../components/NearMeLogo';
 import { LanguageSelector } from '../../components/LanguageSelector';
 
 export const OnboardingPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { firebaseUser, profile, preferences, settings, refreshUserData } = useApp();
+  const { firebaseUser, account, profile, preferences, settings, language, refreshUserData } = useApp();
 
   const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
@@ -100,7 +102,9 @@ export const OnboardingPage: React.FC = () => {
       setMainPhotoPreview(uploaded.url);
       await refreshUserData();
     } catch (err) {
-      setError(err instanceof Error ? t(err.message, { defaultValue: err.message }) : t('errors.generic'));
+      setError(
+        formatGoogleAuthError(err, language, t('errors.generic'), undefined, 'email').message
+      );
     } finally {
       setPhotoUploading(false);
     }
@@ -160,14 +164,33 @@ export const OnboardingPage: React.FC = () => {
     }
 
     if (step === 3) {
-      if (!displayName.trim() || !country.trim() || !city.trim()) {
+      const cleanName = displayName.trim();
+      if (!cleanName || !country.trim() || !city.trim()) {
         setError(t('errors.required'));
+        return;
+      }
+      if (cleanName.length < 2) {
+        setError(
+          language === 'fa'
+            ? 'نام نمایشی باید حداقل ۲ کاراکتر باشد.'
+            : 'Display name must be at least 2 characters.'
+        );
         return;
       }
       setSaving(true);
       try {
+        if (!account || !profile) {
+          await ensureUserRecords({
+            uid: firebaseUser.uid,
+            displayName: cleanName,
+            email: firebaseUser.email,
+            birthDate,
+            emailVerified: firebaseUser.emailVerified,
+            language,
+          });
+        }
         await updateUserProfile(firebaseUser.uid, {
-          displayName: displayName.trim(),
+          displayName: cleanName,
           birthDate,
           gender,
           country: country.trim(),
@@ -175,7 +198,9 @@ export const OnboardingPage: React.FC = () => {
           occupation: occupation.trim(),
         });
       } catch (err) {
-        setError(err instanceof Error ? err.message : t('errors.generic'));
+        setError(
+          formatGoogleAuthError(err, language, t('errors.generic'), undefined, 'email').message
+        );
         setSaving(false);
         return;
       }
@@ -185,6 +210,16 @@ export const OnboardingPage: React.FC = () => {
     if (step === 4) {
       setSaving(true);
       try {
+        if (!profile) {
+          await ensureUserRecords({
+            uid: firebaseUser.uid,
+            displayName: displayName.trim() || firebaseUser.displayName,
+            email: firebaseUser.email,
+            birthDate,
+            emailVerified: firebaseUser.emailVerified,
+            language,
+          });
+        }
         await updateUserProfile(firebaseUser.uid, {
           biography: biography.trim(),
           interests,
@@ -192,7 +227,9 @@ export const OnboardingPage: React.FC = () => {
           relationshipGoals,
         });
       } catch (err) {
-        setError(err instanceof Error ? err.message : t('errors.generic'));
+        setError(
+          formatGoogleAuthError(err, language, t('errors.generic'), undefined, 'email').message
+        );
         setSaving(false);
         return;
       }
@@ -202,6 +239,16 @@ export const OnboardingPage: React.FC = () => {
     if (step === 5) {
       setSaving(true);
       try {
+        if (!preferences || !profile) {
+          await ensureUserRecords({
+            uid: firebaseUser.uid,
+            displayName: displayName.trim() || firebaseUser.displayName,
+            email: firebaseUser.email,
+            birthDate,
+            emailVerified: firebaseUser.emailVerified,
+            language,
+          });
+        }
         await updateUserProfile(firebaseUser.uid, { preferredGender });
         await updateUserPreferences(firebaseUser.uid, {
           preferredGender,
@@ -210,7 +257,9 @@ export const OnboardingPage: React.FC = () => {
           searchRadiusKm: radiusKm,
         });
       } catch (err) {
-        setError(err instanceof Error ? err.message : t('errors.generic'));
+        setError(
+          formatGoogleAuthError(err, language, t('errors.generic'), undefined, 'email').message
+        );
         setSaving(false);
         return;
       }
@@ -224,13 +273,26 @@ export const OnboardingPage: React.FC = () => {
 
   const handleFinish = async () => {
     if (!firebaseUser) return;
+    setError('');
     setSaving(true);
     try {
+      if (!account) {
+        await ensureUserRecords({
+          uid: firebaseUser.uid,
+          displayName: displayName.trim() || firebaseUser.displayName,
+          email: firebaseUser.email,
+          birthDate,
+          emailVerified: firebaseUser.emailVerified,
+          language,
+        });
+      }
       await completeOnboarding(firebaseUser.uid);
       await refreshUserData();
-      navigate('/nearby');
+      navigate('/nearby', { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('errors.generic'));
+      setError(
+        formatGoogleAuthError(err, language, t('errors.generic'), undefined, 'email').message
+      );
     } finally {
       setSaving(false);
     }
