@@ -80,7 +80,7 @@ export function formatGoogleAuthError(
   language: LanguageCode,
   fallback: string,
   hostnameOverride?: string,
-  authMethod: 'google' | 'email' | 'emailLink' = 'emailLink'
+  authMethod: 'google' | 'email' | 'emailLink' = 'email'
 ): GoogleAuthErrorDetail {
   const isFa = language === 'fa';
   const details = extractFirebaseAuthErrorDetails(err);
@@ -141,8 +141,8 @@ export function formatGoogleAuthError(
       code: code || 'auth/email-already-in-use',
       isEmailAlreadyInUse: true,
       message: isFa
-        ? 'این ایمیل قبلاً ثبت‌نام شده است. از لینک ورود ایمیلی استفاده کنید.'
-        : 'This email is already registered. Please use the sign-in email link.',
+        ? 'این ایمیل قبلاً ثبت‌نام شده است. از صفحه ورود با ایمیل و رمز عبور وارد شوید.'
+        : 'This email is already registered. Please sign in with your email and password.',
     };
   }
   if (
@@ -268,8 +268,8 @@ export function formatGoogleAuthError(
     return {
       code,
       message: isFa
-        ? 'این ایمیل قبلاً با روش دیگری (ایمیل/رمز عبور یا گوگل) ثبت شده است. با همان روش قبلی وارد شوید.'
-        : 'An account already exists with this email using a different sign-in method (email/password or Google). Please sign in with that method.',
+        ? 'این ایمیل قبلاً با روش ورود دیگری ثبت شده است. لطفاً با همان ایمیل و رمز عبور وارد شوید یا بازیابی رمز عبور را بزنید.'
+        : 'An account already exists with this email using a different sign-in method. Please sign in or reset your password.',
     };
   }
   if (code === 'auth/network-request-failed' || msg.includes('auth/network-request-failed')) {

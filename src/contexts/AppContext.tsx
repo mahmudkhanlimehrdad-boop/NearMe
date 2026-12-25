@@ -1,11 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   beforeAuthStateChanged,
-  isSignInWithEmailLink,
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
   onIdTokenChanged,
-  sendSignInLinkToEmail,
-  signInWithEmailLink,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signOut,
   updateProfile,
   type User,
@@ -49,67 +49,13 @@ interface MatchCelebrationState {
   peerPhoto?: string;
 }
 
-interface MagicLinkSendResult {
+interface AuthActionResult {
   ok: boolean;
-  email?: string;
-  actionUrl?: string;
-  error?: GoogleAuthErrorDetail;
-}
-
-interface MagicLinkCompleteResult {
-  ok: boolean;
-  needsEmail?: boolean;
   redirectTo?: '/nearby' | '/onboarding';
   error?: GoogleAuthErrorDetail;
 }
 
-interface PendingMagicLinkMeta {
-  email: string;
-  mode: 'login' | 'register';
-  displayName?: string;
-  birthDate?: string;
-  sentAt: number;
-}
-
-const MAGIC_LINK_STORAGE_KEY = 'nearme_magic_link_pending';
 const THEME_KEY = 'nearme_theme';
-
-function savePendingMagicLink(meta: PendingMagicLinkMeta): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(MAGIC_LINK_STORAGE_KEY, JSON.stringify(meta));
-  } catch {
-    // Ignore storage quota errors in restricted browsing modes.
-  }
-}
-
-function readPendingMagicLink(): PendingMagicLinkMeta | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(MAGIC_LINK_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<PendingMagicLinkMeta>;
-    if (typeof parsed.email !== 'string' || !parsed.email.trim()) return null;
-    return {
-      email: parsed.email.trim().toLowerCase(),
-      mode: parsed.mode === 'register' ? 'register' : 'login',
-      displayName: typeof parsed.displayName === 'string' ? parsed.displayName : undefined,
-      birthDate: typeof parsed.birthDate === 'string' ? parsed.birthDate : undefined,
-      sentAt: typeof parsed.sentAt === 'number' ? parsed.sentAt : Date.now(),
-    };
-  } catch {
-    return null;
-  }
-}
-
-function clearPendingMagicLink(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.removeItem(MAGIC_LINK_STORAGE_KEY);
-  } catch {
-    // Ignore storage errors.
-  }
-}
 
 interface AppContextValue {
   firebaseUser: User | null;
@@ -132,16 +78,17 @@ interface AppContextValue {
   changeLanguage: (lang: LanguageCode) => void;
   toggleTheme: () => void;
   refreshUserData: () => Promise<void>;
-  sendMagicLink: (params: {
+  registerWithEmail: (params: {
+    displayName: string;
     email: string;
-    mode: 'login' | 'register';
-    displayName?: string;
-    birthDate?: string;
-  }) => Promise<MagicLinkSendResult>;
-  completeMagicLinkSignIn: (
-    emailOverride?: string,
-    hrefOverride?: string
-  ) => Promise<MagicLinkCompleteResult>;
+    password: string;
+    birthDate: string;
+  }) => Promise<AuthActionResult>;
+  loginWithEmail: (params: {
+    email: string;
+    password: string;
+  }) => Promise<AuthActionResult>;
+  sendResetPassword: (email: string) => Promise<AuthActionResult>;
   clearLastAuthError: () => void;
   logout: () => Promise<void>;
 }
@@ -215,7 +162,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       allowAutoHeal?: boolean;
       birthDate?: string;
       displayName?: string;
-    }): Promise<boolean> => {
+    }): Promise<{ ok: boolean; account: UserAccount | null }> => {
       const currentUser = auth.currentUser;
       const uid = currentUser?.uid;
       if (!uid || !currentUser) {
@@ -224,7 +171,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setPreferences(null);
         setSettings(null);
         setProfileLoadError(null);
-        return true;
+        return { ok: true, account: null };
       }
       try {
         let [acc, prof, prefs, sett] = await Promise.all([
@@ -264,7 +211,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (sett?.theme) {
           setTheme(sett.theme);
         }
-        return true;
+        return { ok: true, account: acc };
       } catch (err) {
         logFirebaseAuthError('refreshUserData', err);
         setProfileLoadError(
@@ -273,10 +220,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             languageRef.current,
             'Failed to load profile from Firestore',
             undefined,
-            'emailLink'
+            'email'
           )
         );
-        return false;
+        return { ok: false, account: null };
       }
     },
     []
@@ -286,112 +233,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await loadUserData();
   }, [loadUserData]);
 
-  const sendMagicLink = useCallback(
+  const registerWithEmail = useCallback(
     async (params: {
+      displayName: string;
       email: string;
-      mode: 'login' | 'register';
-      displayName?: string;
-      birthDate?: string;
-    }): Promise<MagicLinkSendResult> => {
+      password: string;
+      birthDate: string;
+    }): Promise<AuthActionResult> => {
       setLastAuthError(null);
       setProfileLoadError(null);
 
+      const cleanName = params.displayName.trim();
       const normalizedEmail = params.email.trim().toLowerCase();
-      const cleanName = params.displayName?.trim();
-      const safeBirthDate =
-        params.birthDate && isAdult18Plus(params.birthDate) ? params.birthDate : '1998-01-01';
-      const origin = typeof window !== 'undefined' ? window.location.origin : '';
-      const actionUrl = `${origin}/auth/email-link`;
-
-      try {
-        auth.languageCode = languageRef.current || 'en';
-        await sendSignInLinkToEmail(auth, normalizedEmail, {
-          url: actionUrl,
-          handleCodeInApp: true,
-        });
-
-        savePendingMagicLink({
-          email: normalizedEmail,
-          mode: params.mode,
-          displayName: cleanName,
-          birthDate: safeBirthDate,
-          sentAt: Date.now(),
-        });
-
-        return { ok: true, email: normalizedEmail, actionUrl };
-      } catch (err) {
-        logFirebaseAuthError('sendMagicLink', err);
+      if (!isAdult18Plus(params.birthDate)) {
         const formatted = formatGoogleAuthError(
-          err,
+          new Error('errors.under18'),
           languageRef.current,
-          'Could not send sign-in link',
+          'You must be at least 18 years old.',
           undefined,
-          'emailLink'
-        );
-        setLastAuthError(formatted);
-        return { ok: false, error: formatted };
-      }
-    },
-    []
-  );
-
-  const completeMagicLinkSignIn = useCallback(
-    async (
-      emailOverride?: string,
-      hrefOverride?: string
-    ): Promise<MagicLinkCompleteResult> => {
-      const href =
-        hrefOverride ?? (typeof window !== 'undefined' ? window.location.href : '');
-      if (!href || !isSignInWithEmailLink(auth, href)) {
-        const formatted = formatGoogleAuthError(
-          Object.assign(new Error('auth/invalid-action-code'), {
-            code: 'auth/invalid-action-code',
-          }),
-          languageRef.current,
-          'Invalid or expired sign-in link',
-          undefined,
-          'emailLink'
+          'email'
         );
         setLastAuthError(formatted);
         return { ok: false, error: formatted };
       }
 
-      const pending = readPendingMagicLink();
-      const resolvedEmail = (emailOverride || pending?.email || '').trim().toLowerCase();
-      if (!resolvedEmail) {
-        return { ok: false, needsEmail: true };
-      }
-
-      if (authFlowInFlightRef.current) {
-        return { ok: false };
-      }
-
-      setLastAuthError(null);
-      setProfileLoadError(null);
       authFlowInFlightRef.current = true;
-
       try {
-        const cred = await signInWithEmailLink(auth, resolvedEmail, href);
+        const cred = await createUserWithEmailAndPassword(auth, normalizedEmail, params.password);
 
-        const desiredName = pending?.displayName?.trim() || cred.user.displayName || '';
-        if (desiredName.length >= 2 && cred.user.displayName !== desiredName) {
-          await updateProfile(cred.user, { displayName: desiredName }).catch(() => {});
+        if (cleanName.length >= 2) {
+          await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
         }
 
         const { account: ensuredAccount } = await ensureUserRecords({
           uid: cred.user.uid,
-          displayName: desiredName || cred.user.displayName,
-          email: cred.user.email || resolvedEmail,
-          birthDate: pending?.birthDate,
-          emailVerified: true,
+          displayName: cleanName,
+          email: cred.user.email || normalizedEmail,
+          birthDate: params.birthDate,
+          emailVerified: cred.user.emailVerified,
           language: languageRef.current,
         });
-
-        clearPendingMagicLink();
-
-        if (typeof window !== 'undefined') {
-          window.history.replaceState({}, document.title, window.location.pathname);
-        }
 
         await loadUserData({ allowAutoHeal: false });
         return {
@@ -399,24 +280,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           redirectTo: ensuredAccount?.onboardingCompleted ? '/nearby' : '/onboarding',
         };
       } catch (err) {
-        logFirebaseAuthError('completeMagicLinkSignIn', err);
+        logFirebaseAuthError('registerWithEmail', err);
         const formatted = formatGoogleAuthError(
           err,
           languageRef.current,
-          'Failed to verify sign-in link',
+          'Could not create your account',
           undefined,
-          'emailLink'
+          'email'
         );
-        // If we auto-used a cached email from localStorage and it didn't match the link,
-        // let the user type the exact email instead of dead-ending on an error screen.
-        if (
-          !emailOverride &&
-          pending?.email &&
-          (formatted.code === 'auth/invalid-action-code' ||
-            formatted.code === 'auth/invalid-email' ||
-            formatted.code === 'auth/expired-action-code')
-        ) {
-          return { ok: false, needsEmail: true, error: formatted };
+        if (auth.currentUser && formatted.isFirestoreRulesIssue) {
+          setProfileLoadError(formatted);
         }
         setLastAuthError(formatted);
         return { ok: false, error: formatted };
@@ -427,7 +300,73 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [loadUserData]
   );
 
-  // Firebase Authentication state listeners (Email Link / Magic Link only)
+  const loginWithEmail = useCallback(
+    async (params: { email: string; password: string }): Promise<AuthActionResult> => {
+      setLastAuthError(null);
+      setProfileLoadError(null);
+
+      const normalizedEmail = params.email.trim().toLowerCase();
+      authFlowInFlightRef.current = true;
+      try {
+        const cred = await signInWithEmailAndPassword(auth, normalizedEmail, params.password);
+
+        const { account: ensuredAccount } = await ensureUserRecords({
+          uid: cred.user.uid,
+          displayName: cred.user.displayName,
+          email: cred.user.email || normalizedEmail,
+          emailVerified: cred.user.emailVerified,
+          language: languageRef.current,
+        });
+
+        const loaded = await loadUserData({ allowAutoHeal: false });
+        const finalAccount = loaded.account || ensuredAccount;
+        return {
+          ok: true,
+          redirectTo: finalAccount?.onboardingCompleted ? '/nearby' : '/onboarding',
+        };
+      } catch (err) {
+        logFirebaseAuthError('loginWithEmail', err);
+        const formatted = formatGoogleAuthError(
+          err,
+          languageRef.current,
+          'Could not sign in',
+          undefined,
+          'email'
+        );
+        if (auth.currentUser && formatted.isFirestoreRulesIssue) {
+          setProfileLoadError(formatted);
+        }
+        setLastAuthError(formatted);
+        return { ok: false, error: formatted };
+      } finally {
+        authFlowInFlightRef.current = false;
+      }
+    },
+    [loadUserData]
+  );
+
+  const sendResetPassword = useCallback(async (email: string): Promise<AuthActionResult> => {
+    setLastAuthError(null);
+    const normalizedEmail = email.trim().toLowerCase();
+    try {
+      auth.languageCode = languageRef.current || 'en';
+      await sendPasswordResetEmail(auth, normalizedEmail);
+      return { ok: true };
+    } catch (err) {
+      logFirebaseAuthError('sendResetPassword', err);
+      const formatted = formatGoogleAuthError(
+        err,
+        languageRef.current,
+        'Could not send password reset email',
+        undefined,
+        'email'
+      );
+      setLastAuthError(formatted);
+      return { ok: false, error: formatted };
+    }
+  }, []);
+
+  // Firebase Authentication state listeners (Email & Password only)
   useEffect(() => {
     let active = true;
 
@@ -473,7 +412,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             return;
           }
           const loaded = await loadUserData();
-          if (active && loaded) {
+          if (active && loaded.ok) {
             setLastAuthError(null);
           }
         } else {
@@ -496,7 +435,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               languageRef.current,
               'Authentication state error',
               undefined,
-              'emailLink'
+              'email'
             )
           );
           setAuthLoading(false);
@@ -520,7 +459,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               languageRef.current,
               'Authentication token error',
               undefined,
-              'emailLink'
+              'email'
             )
           );
         }
@@ -579,7 +518,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [firebaseUser]);
 
   const logout = useCallback(async () => {
-    clearPendingMagicLink();
     await signOut(auth);
   }, []);
 
@@ -612,8 +550,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         changeLanguage,
         toggleTheme,
         refreshUserData,
-        sendMagicLink,
-        completeMagicLinkSignIn,
+        registerWithEmail,
+        loginWithEmail,
+        sendResetPassword,
         clearLastAuthError,
         logout,
       }}

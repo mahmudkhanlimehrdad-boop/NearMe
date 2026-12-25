@@ -109,21 +109,24 @@ export const AccountSettingsPage: React.FC = () => {
             </button>
           </div>
 
-          {/* Passwordless Email Link status */}
+          {/* Email & Password Account status */}
           {firebaseUser?.email && (
             <div className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-[#202737]">
               <div className="flex items-center gap-3 min-w-0">
                 <Mail className="w-4 h-4 text-[#9B7BFF] shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-sm font-medium">{t('auth.magicLink.badge')}</p>
+                  <p className="text-sm font-medium">{t('auth.email')}</p>
                   <p className="text-xs text-slate-500 dark:text-[#A7AFBF] truncate" dir="ltr">
                     {firebaseUser.email}
                   </p>
                 </div>
               </div>
-              <span className="shrink-0 text-[11px] font-semibold text-[#35C98A]">
-                {t('contacts.enabled')}
-              </span>
+              <Link
+                to="/reset-password"
+                className="shrink-0 text-[11px] font-semibold text-[#9B7BFF] hover:underline"
+              >
+                {t('auth.resetTitle')}
+              </Link>
             </div>
           )}
 
