@@ -57,6 +57,20 @@ interface AuthActionResult {
 
 const THEME_KEY = 'nearme_theme';
 
+async function retryOnNetworkError<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : '';
+    const msg = err instanceof Error ? err.message : String(err || '');
+    if (code === 'auth/network-request-failed' || msg.includes('auth/network-request-failed')) {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      return await fn();
+    }
+    throw err;
+  }
+}
+
 interface AppContextValue {
   firebaseUser: User | null;
   authLoading: boolean;
@@ -259,7 +273,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       authFlowInFlightRef.current = true;
       try {
-        const cred = await createUserWithEmailAndPassword(auth, normalizedEmail, params.password);
+        const cred = await retryOnNetworkError(() =>
+          createUserWithEmailAndPassword(auth, normalizedEmail, params.password)
+        );
 
         if (cleanName.length >= 2) {
           await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
@@ -308,7 +324,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const normalizedEmail = params.email.trim().toLowerCase();
       authFlowInFlightRef.current = true;
       try {
-        const cred = await signInWithEmailAndPassword(auth, normalizedEmail, params.password);
+        const cred = await retryOnNetworkError(() =>
+          signInWithEmailAndPassword(auth, normalizedEmail, params.password)
+        );
 
         const { account: ensuredAccount } = await ensureUserRecords({
           uid: cred.user.uid,
@@ -350,7 +368,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const normalizedEmail = email.trim().toLowerCase();
     try {
       auth.languageCode = languageRef.current || 'en';
-      await sendPasswordResetEmail(auth, normalizedEmail);
+      await retryOnNetworkError(() => sendPasswordResetEmail(auth, normalizedEmail));
       return { ok: true };
     } catch (err) {
       logFirebaseAuthError('sendResetPassword', err);

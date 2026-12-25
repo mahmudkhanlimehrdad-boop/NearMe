@@ -276,8 +276,8 @@ export function formatGoogleAuthError(
     return {
       code: code || 'auth/network-request-failed',
       message: isFa
-        ? 'خطا در اتصال اینترنت هنگام ارتباط با سرویس احراز هویت. اتصال خود را بررسی کرده و دوباره تلاش کنید.'
-        : 'Network error while connecting to authentication. Please check your internet connection and try again.',
+        ? 'اتصال مرورگر به سرور احراز هویت گوگل (identitytoolkit.googleapis.com) برقرار نشد. VPN را بررسی/تعویض کنید یا صفحه را در حالت ناشناس (Incognito) بدون افزونه‌های مسدودکننده باز کنید.'
+        : 'Your browser could not reach Google authentication (identitytoolkit.googleapis.com). Check or switch your VPN/proxy, or try Incognito without ad-blocker extensions.',
     };
   }
   if (msg.includes('Missing or insufficient permissions') || msg.includes('PERMISSION_DENIED')) {
