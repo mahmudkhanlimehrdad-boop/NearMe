@@ -19,6 +19,7 @@ import type { NearbyCandidate, UserProfile } from '../../types/nearme';
 import { useApp } from '../../contexts/AppContext';
 import { AppShell } from '../../components/AppShell';
 import { ProfileCard } from '../../components/ProfileCard';
+import { StoriesStrip } from '../../components/StoriesStrip';
 import { IcebreakerModal } from '../../components/IcebreakerModal';
 import {
   disableNearbyLocation,
@@ -264,7 +265,10 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
     void undoLike(profile.uid, restored.profile.uid).catch(() => {});
   };
 
-  const handleFriendRequest = async (target: UserProfile, introMessage?: string): Promise<boolean> => {
+  const handleFriendRequest = async (
+    target: UserProfile,
+    introMessage?: string
+  ): Promise<boolean> => {
     if (!profile) return false;
     setActingUid(target.uid);
     try {
@@ -360,28 +364,29 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
 
   return (
     <AppShell>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
         {/* Header Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-bold">{t('nearby.title')}</h1>
+            <h1 className="font-display text-2xl font-extrabold tracking-tight">
+              {t('nearby.title')}
+            </h1>
             {nearbyEnabled && coords && (
-              <p className="text-xs text-slate-500 dark:text-[#A7AFBF] mt-1 tabular-nums">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
                 {t('nearby.resultsCount', { count: candidates.length, radius: radiusKm })}
               </p>
             )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Mode Switch */}
-            <div className="inline-flex rounded-xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-1">
+            <div className="inline-flex rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-0.5">
               <button
                 type="button"
                 onClick={() => setMode('cards')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
                   mode === 'cards'
-                    ? 'bg-[#FF5277] text-white'
-                    : 'text-slate-600 dark:text-[#A7AFBF]'
+                    ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-sm'
+                    : 'text-zinc-500 dark:text-zinc-400'
                 }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
@@ -392,8 +397,8 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
                 onClick={() => setMode('radar')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
                   mode === 'radar'
-                    ? 'bg-[#FF5277] text-white'
-                    : 'text-slate-600 dark:text-[#A7AFBF]'
+                    ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-sm'
+                    : 'text-zinc-500 dark:text-zinc-400'
                 }`}
               >
                 <Radar className="w-3.5 h-3.5" />
@@ -406,7 +411,7 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
                 <button
                   type="button"
                   onClick={() => coords && runNearbySearch(coords.lat, coords.lng, radiusKm)}
-                  className="p-2.5 rounded-xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 text-slate-600 dark:text-[#A7AFBF] hover:text-white"
+                  className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900"
                   aria-label="Refresh"
                 >
                   <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -414,7 +419,7 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
                 <button
                   type="button"
                   onClick={handlePauseNearby}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-[#202737] text-xs font-medium whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium whitespace-nowrap hover:bg-zinc-200 dark:hover:bg-zinc-800"
                 >
                   <Pause className="w-3.5 h-3.5" />
                   <span>{t('nearby.disableBtn')}</span>
@@ -424,7 +429,7 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
               <button
                 type="button"
                 onClick={() => requestAndEnableNearby(radiusKm)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF5277] text-white text-xs font-semibold hover:bg-[#FF5277]/90 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF305C] text-white text-xs font-semibold hover:bg-[#e11d48] whitespace-nowrap transition-colors"
               >
                 <MapPin className="w-3.5 h-3.5" />
                 <span>{t('nearby.enableBtn')}</span>
@@ -433,13 +438,19 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
           </div>
         </div>
 
-        {/* Radius Control */}
-        <div className="rounded-2xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-4 space-y-3">
+        {/* Stories Strip */}
+        {nearbyEnabled && candidates.length > 0 && (
+          <StoriesStrip items={candidates} showDistance />
+        )}
+
+        {/* Compact Radius Strip */}
+        <div className="border-y border-zinc-200 dark:border-zinc-800/80 py-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-slate-600 dark:text-[#A7AFBF]">
-              {t('nearby.radiusLabel')}: <strong className="text-slate-900 dark:text-white tabular-nums">{radiusKm} km</strong>
+            <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+              {t('nearby.radiusLabel')}:{' '}
+              <strong className="text-zinc-950 dark:text-white tabular-nums">{radiusKm} km</strong>
             </span>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1">
               {RADIUS_OPTIONS_KM.map((km) => (
                 <button
                   key={km}
@@ -447,8 +458,8 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
                   onClick={() => handleRadiusChange(km)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-medium tabular-nums transition-colors ${
                     radiusKm === km
-                      ? 'bg-[#FF5277] text-white'
-                      : 'bg-slate-100 dark:bg-[#202737] text-slate-600 dark:text-[#A7AFBF]'
+                      ? 'bg-zinc-950 dark:bg-white text-white dark:text-zinc-950'
+                      : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900'
                   }`}
                 >
                   {km} km
@@ -463,7 +474,7 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
             value={radiusKm}
             onChange={(e) => handleRadiusChange(Number(e.target.value))}
             aria-label={t('nearby.radiusLabel')}
-            className="w-full accent-[#FF5277]"
+            className="w-full accent-[#FF305C]"
           />
         </div>
 
@@ -473,15 +484,15 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
               role={errorToast ? 'alert' : 'status'}
               className={`pointer-events-auto flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs text-white shadow-2xl border backdrop-blur-md ${
                 errorToast
-                  ? 'bg-[#2C151B]/95 border-[#F05265]/40'
-                  : 'bg-[#171C28]/95 border-white/15'
+                  ? 'bg-rose-950/95 border-rose-500/40'
+                  : 'bg-zinc-900/95 border-white/10'
               }`}
             >
               <span className="flex items-center gap-2 min-w-0">
                 {errorToast ? (
-                  <AlertCircle className="w-4 h-4 text-[#F05265] shrink-0" />
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
                 ) : (
-                  <CheckCircle2 className="w-4 h-4 text-[#35C98A] shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                 )}
                 <span className="break-words">
                   {errorToast ||
@@ -520,7 +531,7 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
         {permissionError && (
           <div
             role="alert"
-            className="p-4 rounded-2xl bg-[#F2B749]/15 border border-[#F2B749]/30 text-sm text-[#F2B749] flex flex-wrap items-center justify-between gap-3"
+            className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-700 dark:text-amber-400 flex flex-wrap items-center justify-between gap-3"
           >
             <span>{permissionError}</span>
             <Link to="/discover" className="font-semibold underline">
@@ -531,27 +542,29 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
 
         {/* Opt-in Prompt when Paused */}
         {!nearbyEnabled ? (
-          <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-8 text-center max-w-xl mx-auto space-y-5">
+          <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 p-8 sm:p-10 text-center max-w-lg mx-auto space-y-5">
             <img
               src={compassEmptyImg}
               alt="Nearby Compass"
               className="w-56 h-40 object-cover rounded-2xl mx-auto"
             />
-            <h2 className="font-display text-xl font-bold">{t('nearby.enablePromptTitle')}</h2>
-            <p className="text-sm text-slate-600 dark:text-[#A7AFBF] leading-relaxed">
-              {t('nearby.enablePromptDesc')}
-            </p>
+            <div className="space-y-2">
+              <h2 className="font-display text-xl font-bold">{t('nearby.enablePromptTitle')}</h2>
+              <p className="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                {t('nearby.enablePromptDesc')}
+              </p>
+            </div>
             <div className="flex flex-wrap justify-center gap-3">
               <button
                 type="button"
                 onClick={() => requestAndEnableNearby(radiusKm)}
-                className="px-6 py-3 rounded-xl bg-[#FF5277] text-white text-sm font-semibold hover:bg-[#FF5277]/90"
+                className="px-6 py-3 rounded-xl bg-[#FF305C] text-white text-sm font-semibold hover:bg-[#e11d48] transition-colors"
               >
                 {t('nearby.enableBtn')}
               </button>
               <Link
                 to="/discover"
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-slate-100 dark:bg-[#202737] text-sm font-medium"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-zinc-300 dark:border-zinc-800 text-sm font-medium hover:bg-zinc-50 dark:hover:bg-zinc-900"
               >
                 <Compass className="w-4 h-4" />
                 <span>{t('nav.discover')}</span>
@@ -560,10 +573,9 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
           </div>
         ) : (
           <>
-            {/* Smart Radius Expansion Suggestion */}
             {!loading && candidates.length < 3 && expansionSuggestions.length > 0 && (
-              <div className="rounded-2xl bg-[#9B7BFF]/10 border border-[#9B7BFF]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <p className="text-xs sm:text-sm text-slate-800 dark:text-white">
+              <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
                   {t('nearby.expandPrompt')}
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -572,7 +584,7 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
                       key={km}
                       type="button"
                       onClick={() => handleRadiusChange(km)}
-                      className="px-3 py-1.5 rounded-lg bg-[#9B7BFF] text-white text-xs font-semibold hover:bg-[#9B7BFF]/90 tabular-nums whitespace-nowrap"
+                      className="px-3 py-1.5 rounded-lg bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 text-xs font-semibold tabular-nums whitespace-nowrap"
                     >
                       {t('nearby.expandBtn', { km })}
                     </button>
@@ -581,26 +593,25 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
               </div>
             )}
 
-            {/* Empty State */}
             {!loading && candidates.length === 0 ? (
-              <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-8 text-center max-w-xl mx-auto space-y-4">
+              <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 p-8 text-center max-w-lg mx-auto space-y-4">
                 <img
                   src={compassEmptyImg}
                   alt="Empty Nearby Radar"
                   className="w-52 h-36 object-cover rounded-2xl mx-auto"
                 />
                 <h2 className="font-display text-xl font-bold">{t('nearby.emptyTitle')}</h2>
-                <p className="text-sm text-slate-600 dark:text-[#A7AFBF]">{t('nearby.emptyDesc')}</p>
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('nearby.emptyDesc')}</p>
                 <Link
                   to="/discover"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF5277] text-white text-xs font-semibold"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF305C] text-white text-xs font-semibold hover:bg-[#e11d48]"
                 >
                   <Compass className="w-4 h-4" />
                   <span>{t('nav.discover')}</span>
                 </Link>
               </div>
             ) : mode === 'cards' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {candidates.map((item) => (
                   <ProfileCard
                     key={item.profile.uid}
@@ -621,10 +632,10 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
                 ))}
               </div>
             ) : (
-              /* Radar Visualization Mode */
+              /* Obsidian Radar Visualization Mode */
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-                <div className="lg:col-span-2 rounded-3xl bg-[#101420] border border-white/10 p-6 flex flex-col items-center space-y-4">
-                  <div className="relative w-full max-w-[420px] aspect-square rounded-full border border-white/10 bg-[#0D1018] overflow-hidden">
+                <div className="lg:col-span-2 rounded-3xl bg-zinc-950 border border-zinc-800 p-6 flex flex-col items-center space-y-4">
+                  <div className="relative w-full max-w-[420px] aspect-square rounded-full border border-white/10 bg-black overflow-hidden">
                     <div className="absolute inset-[15%] rounded-full border border-white/10 pointer-events-none" />
                     <div className="absolute inset-[32%] rounded-full border border-white/10 pointer-events-none" />
                     <div className="absolute inset-[48%] rounded-full border border-white/15 pointer-events-none" />
@@ -633,20 +644,22 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
                       className="absolute inset-0 rounded-full animate-radar-sweep pointer-events-none"
                       style={{
                         background:
-                          'conic-gradient(from 0deg, rgba(255,82,119,0.22) 0deg, rgba(255,82,119,0.02) 55deg, transparent 85deg)',
+                          'conic-gradient(from 0deg, rgba(255,48,92,0.24) 0deg, rgba(255,48,92,0.02) 55deg, transparent 85deg)',
                       }}
                     />
 
-                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full border-2 border-[#FF5277] bg-[#171C28] overflow-hidden flex items-center justify-center z-10">
-                      {profile?.mainPhotoUrl ? (
-                        <img
-                          src={profile.mainPhotoUrl}
-                          alt={profile.displayName}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <User className="w-5 h-5 text-white" />
-                      )}
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full p-[2px] nm-story-ring z-10">
+                      <div className="w-full h-full rounded-full overflow-hidden bg-zinc-900 flex items-center justify-center">
+                        {profile?.mainPhotoUrl ? (
+                          <img
+                            src={profile.mainPhotoUrl}
+                            alt={profile.displayName}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <User className="w-5 h-5 text-white" />
+                        )}
+                      </div>
                     </div>
 
                     {candidates.map((cand) => {
@@ -663,7 +676,7 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
                           onClick={() => setSelectedRadarCandidate(cand)}
                           style={{ left: `${pos.xPercent}%`, top: `${pos.yPercent}%` }}
                           className={`absolute -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full overflow-hidden border-2 transition-transform hover:scale-110 z-20 ${
-                            isSelected ? 'border-[#35C98A] scale-110' : 'border-[#9B7BFF]'
+                            isSelected ? 'border-[#FF305C] scale-110' : 'border-white/70'
                           }`}
                           aria-label={`${cand.profile.displayName} ${formatApproxDistance(cand.distanceKm)}`}
                         >
@@ -674,7 +687,7 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <div className="w-full h-full bg-[#202737] flex items-center justify-center">
+                            <div className="w-full h-full bg-zinc-800 flex items-center justify-center">
                               <User className="w-4 h-4 text-white" />
                             </div>
                           )}
@@ -683,13 +696,12 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
                     })}
                   </div>
 
-                  <p className="text-[11px] text-[#A7AFBF] flex items-center gap-1.5 text-center">
-                    <Shield className="w-3.5 h-3.5 text-[#35C98A] shrink-0" />
+                  <p className="text-[11px] text-zinc-400 flex items-center gap-1.5 text-center">
+                    <Shield className="w-3.5 h-3.5 text-[#FF305C] shrink-0" />
                     <span>{t('nearby.radarDisclaimer')}</span>
                   </p>
                 </div>
 
-                {/* Selected Radar Candidate Preview */}
                 <div>
                   {selectedRadarCandidate ? (
                     <ProfileCard
@@ -715,7 +727,7 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
                       onToggleSave={() => handleToggleSave(selectedRadarCandidate.profile)}
                     />
                   ) : (
-                    <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 text-center text-sm text-slate-500 dark:text-[#A7AFBF]">
+                    <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 p-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
                       {candidates.length > 0 ? t('nearby.viewProfile') : t('nearby.emptyTitle')}
                     </div>
                   )}

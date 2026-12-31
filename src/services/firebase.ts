@@ -40,9 +40,17 @@ if (typeof window !== 'undefined' && firebaseConfig.measurementId) {
 
 export const auth: Auth = getAuth(app);
 
+const firestoreSettings =
+  typeof window !== 'undefined'
+    ? {
+        experimentalForceLongPolling: true,
+        experimentalLongPollingOptions: { timeoutSeconds: 20 },
+      }
+    : {};
+
 export const db = firebaseConfig.firestoreDatabaseId
-  ? initializeFirestore(app, { experimentalAutoDetectLongPolling: true }, firebaseConfig.firestoreDatabaseId)
-  : initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+  ? initializeFirestore(app, firestoreSettings, firebaseConfig.firestoreDatabaseId)
+  : initializeFirestore(app, firestoreSettings);
 
 export function ensureFirestoreDatabaseConfig(
   envDatabaseId: unknown = import.meta.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID
@@ -112,34 +120,63 @@ export function handleFirestoreError(
 
 export type FirebaseConnectionState = 'checking' | 'connected' | 'offline' | 'error';
 
+function isTransientFirestoreError(error: unknown): {
+  isUnavailable: boolean;
+  isOfflineMessage: boolean;
+  code: string;
+  message: string;
+} {
+  const code =
+    error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+  const message = error instanceof Error ? error.message : String(error || '');
+  const lower = message.toLowerCase();
+  return {
+    isUnavailable:
+      code === 'unavailable' ||
+      code === 'deadline-exceeded' ||
+      lower.includes('could not reach cloud firestore'),
+    isOfflineMessage: lower.includes('the client is offline'),
+    code,
+    message,
+  };
+}
+
 export async function testConnection(): Promise<{ state: FirebaseConnectionState; message?: string }> {
   if (!isFirebaseConfigured) {
+    console.error('Please check your Firebase configuration.');
     return { state: 'error', message: 'Firebase configuration missing' };
   }
   const dbValidation = ensureFirestoreDatabaseConfig(
     import.meta.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID
   );
   if (!dbValidation.valid) {
+    console.error('Please check your Firebase configuration.', dbValidation.issues);
     return { state: 'error', message: dbValidation.issues.join('; ') };
   }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    console.warn('[Firebase Firestore][testConnection] Device is offline; waiting for connectivity.');
+    return { state: 'offline', message: 'Device is offline' };
+  }
+
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
     return { state: 'connected' };
   } catch (error) {
-    const code =
-      error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
-    const message = error instanceof Error ? error.message : String(error || '');
+    const info = isTransientFirestoreError(error);
+    const lower = info.message.toLowerCase();
     if (
-      code === 'not-found' ||
-      code === 'invalid-argument' ||
-      message.toLowerCase().includes('database') && message.toLowerCase().includes('not found')
+      info.code === 'invalid-argument' ||
+      (lower.includes('database') && lower.includes('not found'))
     ) {
       console.error('[Firebase Firestore][testConnection] Database configuration error:', error);
-      return { state: 'error', message };
+      return { state: 'error', message: info.message };
     }
-    if (message.includes('the client is offline') || code === 'unavailable') {
-      console.error('Please check your Firebase configuration.');
-      return { state: 'offline', message };
+    if (info.isUnavailable || info.isOfflineMessage) {
+      console.warn(
+        '[Firebase Firestore][testConnection] Unable to reach Cloud Firestore right now (network, proxy, or VPN may be blocking access). Operating in offline mode until connection resumes.',
+        info.code || info.message
+      );
+      return { state: 'offline', message: info.message };
     }
     return { state: 'connected' };
   }

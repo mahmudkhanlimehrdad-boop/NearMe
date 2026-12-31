@@ -35,7 +35,7 @@ const RequireAuth: React.FC<{ children: React.ReactElement }> = ({ children }) =
   const { firebaseUser, authLoading, account, profile, profileLoadError, language, refreshUserData, logout } = useApp();
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#0D1018] text-white flex items-center justify-center text-sm">
+      <div className="min-h-screen bg-white dark:bg-black text-zinc-900 dark:text-white flex items-center justify-center text-sm">
         {language === 'fa' ? 'در حال بارگذاری...' : 'Loading...'}
       </div>
     );
@@ -45,24 +45,24 @@ const RequireAuth: React.FC<{ children: React.ReactElement }> = ({ children }) =
   }
   if (profileLoadError && (!account || !profile)) {
     return (
-      <div className="min-h-screen bg-[#0D1018] text-white flex items-center justify-center p-4">
-        <div className="max-w-md w-full rounded-3xl bg-[#171C28] border border-white/10 p-6 space-y-4 text-center">
+      <div className="min-h-screen bg-white dark:bg-black text-zinc-900 dark:text-white flex items-center justify-center p-4">
+        <div className="max-w-md w-full rounded-2xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-6 space-y-4 text-center">
           <h2 className="font-display text-lg font-bold">
             {language === 'fa' ? 'مشکل در تکمیل اطلاعات حساب' : 'Could not load your account'}
           </h2>
-          <p className="text-xs text-[#F05265] leading-relaxed">{profileLoadError.message}</p>
+          <p className="text-xs text-[#FF305C] leading-relaxed">{profileLoadError.message}</p>
           <div className="flex items-center justify-center gap-3 pt-2">
             <button
               type="button"
               onClick={() => void refreshUserData()}
-              className="px-4 py-2.5 rounded-xl bg-[#FF5277] text-white text-xs font-semibold hover:bg-[#FF5277]/90 transition-colors"
+              className="px-4 py-2.5 rounded-xl bg-[#FF305C] text-white text-xs font-semibold hover:bg-[#FF305C]/90 transition-colors"
             >
               {language === 'fa' ? 'تلاش مجدد' : 'Retry'}
             </button>
             <button
               type="button"
               onClick={() => void logout()}
-              className="px-4 py-2.5 rounded-xl bg-[#202737] border border-white/10 text-white text-xs font-semibold hover:bg-white/10 transition-colors"
+              className="px-4 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-white text-xs font-semibold hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors"
             >
               {language === 'fa' ? 'خروج از حساب' : 'Sign out'}
             </button>

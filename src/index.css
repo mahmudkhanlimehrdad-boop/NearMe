@@ -2,31 +2,31 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --nm-bg-primary: #F6F7FB;
-  --nm-bg-secondary: #FFFFFF;
-  --nm-bg-card: #EEF1F8;
-  --nm-border: rgba(15, 23, 42, 0.10);
-  --nm-text-primary: #0D1018;
-  --nm-text-secondary: #525B70;
-  --nm-accent-primary: #FF5277;
-  --nm-accent-secondary: #9B7BFF;
-  --nm-highlight: #FF8EAA;
-  --nm-success: #35C98A;
-  --nm-error: #F05265;
+  --nm-bg-primary: #FFFFFF;
+  --nm-bg-secondary: #FAFAFA;
+  --nm-bg-card: #F4F4F5;
+  --nm-border: rgba(24, 24, 27, 0.10);
+  --nm-text-primary: #0A0A0B;
+  --nm-text-secondary: #52525B;
+  --nm-accent-primary: #FF305C;
+  --nm-accent-secondary: #E11D48;
+  --nm-highlight: #FB7185;
+  --nm-success: #16A34A;
+  --nm-error: #E11D48;
 }
 
 .dark {
-  --nm-bg-primary: #0D1018;
-  --nm-bg-secondary: #171C28;
-  --nm-bg-card: #202737;
-  --nm-border: rgba(255, 255, 255, 0.08);
-  --nm-text-primary: #FFFFFF;
-  --nm-text-secondary: #A7AFBF;
-  --nm-accent-primary: #FF5277;
-  --nm-accent-secondary: #9B7BFF;
-  --nm-highlight: #FF8EAA;
-  --nm-success: #35C98A;
-  --nm-error: #F05265;
+  --nm-bg-primary: #000000;
+  --nm-bg-secondary: #0D0D10;
+  --nm-bg-card: #18181B;
+  --nm-border: rgba(255, 255, 255, 0.11);
+  --nm-text-primary: #FAFAFA;
+  --nm-text-secondary: #A1A1AA;
+  --nm-accent-primary: #FF305C;
+  --nm-accent-secondary: #FB7185;
+  --nm-highlight: #FDA4AF;
+  --nm-success: #22C55E;
+  --nm-error: #FB7185;
 }
 
 @layer base {
@@ -61,10 +61,12 @@
     min-height: 100dvh;
     overflow-x: clip;
     max-width: 100%;
+    -webkit-font-smoothing: antialiased;
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: 'Plus Jakarta Sans', 'DM Sans', system-ui, sans-serif;
+    letter-spacing: -0.02em;
   }
 
   html[data-lang="fa"] h1,
@@ -73,6 +75,7 @@
   html[data-lang="fa"] h4,
   html[data-lang="fa"] .font-display {
     font-family: 'Vazirmatn', 'Noto Sans Arabic', system-ui, sans-serif;
+    letter-spacing: 0;
   }
 
   html[data-lang="ar"] h1,
@@ -81,6 +84,7 @@
   html[data-lang="ar"] h4,
   html[data-lang="ar"] .font-display {
     font-family: 'Noto Sans Arabic', 'Vazirmatn', system-ui, sans-serif;
+    letter-spacing: 0;
   }
 
   .tabular-nums {
@@ -88,8 +92,22 @@
   }
 }
 
+/* Signature Instagram-inspired avatar story ring */
+.nm-story-ring {
+  background: linear-gradient(135deg, #F59E0B 0%, #FF305C 52%, #C026D3 100%);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .pb-safe {
-  padding-bottom: max(0.875rem, calc(env(safe-area-inset-bottom) + 0.375rem));
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
 .pt-safe {

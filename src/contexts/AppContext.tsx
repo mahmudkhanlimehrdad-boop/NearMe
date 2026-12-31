@@ -168,7 +168,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       configuredEnvDatabaseId: dbConfig.configuredEnvDatabaseId,
       databaseId: dbConfig.displayDatabaseId,
     });
-    void testConnection().then((res) => setFirebaseStatus(res.state));
+    let active = true;
+    const checkConnection = () => {
+      void testConnection().then((res) => {
+        if (active) setFirebaseStatus(res.state);
+      });
+    };
+    checkConnection();
+    window.addEventListener('online', checkConnection);
+    return () => {
+      active = false;
+      window.removeEventListener('online', checkConnection);
+    };
   }, []);
 
   const loadUserData = useCallback(
@@ -257,7 +268,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setLastAuthError(null);
       setProfileLoadError(null);
 
-      const cleanName = params.displayName.trim();
+      const emailPrefix = params.email.trim().split('@')[0]?.replace(/[._-]+/g, ' ').trim() || '';
+      const rawName = params.displayName.trim() || emailPrefix;
+      const cleanName = rawName.length >= 2 ? rawName.slice(0, 60) : 'NearMe User';
       const normalizedEmail = params.email.trim().toLowerCase();
       if (!isAdult18Plus(params.birthDate)) {
         const formatted = formatGoogleAuthError(
@@ -277,9 +290,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           createUserWithEmailAndPassword(auth, normalizedEmail, params.password)
         );
 
-        if (cleanName.length >= 2) {
-          await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
-        }
+        await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
 
         const { account: ensuredAccount } = await ensureUserRecords({
           uid: cred.user.uid,

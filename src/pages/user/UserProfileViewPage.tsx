@@ -306,8 +306,15 @@ export const UserProfileViewPage: React.FC = () => {
   if (loading) {
     return (
       <AppShell>
-        <div className="max-w-4xl mx-auto p-6">
-          <div className="h-96 rounded-3xl bg-white dark:bg-[#171C28] animate-pulse" />
+        <div className="max-w-[935px] mx-auto px-4 sm:px-6 py-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="aspect-[4/5] rounded-2xl bg-zinc-100 dark:bg-zinc-900 animate-pulse" />
+            <div className="space-y-4 py-4">
+              <div className="h-8 w-48 rounded-lg bg-zinc-100 dark:bg-zinc-900 animate-pulse" />
+              <div className="h-4 w-64 rounded-lg bg-zinc-100 dark:bg-zinc-900 animate-pulse" />
+              <div className="h-24 w-full rounded-lg bg-zinc-100 dark:bg-zinc-900 animate-pulse" />
+            </div>
+          </div>
         </div>
       </AppShell>
     );
@@ -316,12 +323,12 @@ export const UserProfileViewPage: React.FC = () => {
   if (!targetProfile) {
     return (
       <AppShell>
-        <div className="max-w-xl mx-auto p-8 text-center space-y-4">
-          <p className="text-sm text-slate-500 dark:text-[#A7AFBF]">{t('discover.emptyTitle')}</p>
+        <div className="max-w-xl mx-auto p-10 text-center space-y-4">
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('discover.emptyTitle')}</p>
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="px-4 py-2 rounded-xl bg-[#202737] text-white text-xs"
+            className="px-5 py-2 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-black text-xs font-semibold"
           >
             {t('onboarding.back')}
           </button>
@@ -349,22 +356,22 @@ export const UserProfileViewPage: React.FC = () => {
 
   return (
     <AppShell>
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div className="max-w-[935px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
         {(errorMsg || toastMsg) && (
           <div className="fixed bottom-20 md:bottom-6 inset-x-4 z-40 max-w-md mx-auto pointer-events-none">
             <div
               role={errorMsg ? 'alert' : 'status'}
-              className={`pointer-events-auto flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs text-white shadow-2xl border backdrop-blur-md ${
+              className={`pointer-events-auto flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-xs text-white shadow-xl border ${
                 errorMsg
-                  ? 'bg-[#2C151B]/95 border-[#F05265]/40'
-                  : 'bg-[#171C28]/95 border-white/15'
+                  ? 'bg-zinc-950 border-rose-500/40'
+                  : 'bg-zinc-900 dark:bg-zinc-800 border-white/10'
               }`}
             >
               <span className="flex items-center gap-2 min-w-0">
                 {errorMsg ? (
-                  <AlertCircle className="w-4 h-4 text-[#F05265] shrink-0" />
+                  <AlertCircle className="w-4 h-4 text-[#FF305C] shrink-0" />
                 ) : (
-                  <CheckCircle2 className="w-4 h-4 text-[#35C98A] shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                 )}
                 <span className="break-words">{errorMsg || toastMsg}</span>
               </span>
@@ -383,9 +390,10 @@ export const UserProfileViewPage: React.FC = () => {
           </div>
         )}
 
-        <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 overflow-hidden grid grid-cols-1 md:grid-cols-2">
-          {/* Photo Carousel */}
-          <div className="relative aspect-[4/4.5] bg-slate-100 dark:bg-[#202737]">
+        {/* Main Instagram Post/Profile Split */}
+        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] gap-6 md:gap-10 pb-8 border-b border-zinc-200 dark:border-zinc-800">
+          {/* Carousel Photo Viewer */}
+          <div className="relative aspect-[4/5] rounded-2xl bg-zinc-100 dark:bg-zinc-900 overflow-hidden select-none">
             {activePhoto ? (
               <img
                 src={activePhoto.url}
@@ -398,21 +406,29 @@ export const UserProfileViewPage: React.FC = () => {
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center">
-                <User className="w-16 h-16 text-[#A7AFBF]" />
+                <User className="w-16 h-16 text-zinc-400 dark:text-zinc-600" />
               </div>
             )}
 
-            {!isOwn && (
-              <button
-                type="button"
-                onClick={handleToggleSave}
-                aria-label={peerRel.saved ? t('card.savedProfile') : t('card.saveProfile')}
-                className={`absolute top-3 end-3 p-2.5 rounded-xl backdrop-blur-md transition-colors ${
-                  peerRel.saved ? 'bg-[#FF5277] text-white' : 'bg-black/60 text-white'
-                }`}
-              >
-                <Bookmark className={`w-4 h-4 ${peerRel.saved ? 'fill-current' : ''}`} />
-              </button>
+            {/* Story-style Progress Bar Segments */}
+            {visiblePhotos.length > 1 && (
+              <div className="absolute top-2.5 inset-x-2.5 flex items-center gap-1 z-10">
+                {visiblePhotos.map((ph, idx) => (
+                  <button
+                    key={ph.photoId}
+                    type="button"
+                    onClick={() => setPhotoIdx(idx)}
+                    aria-label={`${idx + 1} / ${visiblePhotos.length}`}
+                    className="h-1 flex-1 rounded-full bg-white/40 overflow-hidden"
+                  >
+                    <span
+                      className={`block h-full rounded-full bg-white transition-all duration-200 ${
+                        idx === photoIdx ? 'w-full' : idx < photoIdx ? 'w-full opacity-70' : 'w-0'
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
             )}
 
             {visiblePhotos.length > 1 && (
@@ -422,7 +438,7 @@ export const UserProfileViewPage: React.FC = () => {
                   onClick={() =>
                     setPhotoIdx((i) => (i - 1 + visiblePhotos.length) % visiblePhotos.length)
                   }
-                  className="absolute start-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/60 text-white"
+                  className="absolute start-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/50 hover:bg-black/70 text-white flex items-center justify-center transition-colors"
                   aria-label="Previous photo"
                 >
                   <ChevronLeft className="w-5 h-5 rtl:rotate-180" />
@@ -430,7 +446,7 @@ export const UserProfileViewPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setPhotoIdx((i) => (i + 1) % visiblePhotos.length)}
-                  className="absolute end-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/60 text-white"
+                  className="absolute end-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/50 hover:bg-black/70 text-white flex items-center justify-center transition-colors"
                   aria-label="Next photo"
                 >
                   <ChevronRight className="w-5 h-5 rtl:rotate-180" />
@@ -439,54 +455,80 @@ export const UserProfileViewPage: React.FC = () => {
             )}
           </div>
 
-          {/* Profile Info */}
-          <div className="p-6 flex flex-col justify-between space-y-5">
-            <div className="space-y-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="font-display text-2xl font-bold">
-                    {targetProfile.displayName},{' '}
-                    <span className="tabular-nums">{targetProfile.age}</span>
-                  </h1>
-                  {targetProfile.verificationStatus === 'verified' && (
-                    <BadgeCheck className="w-5 h-5 text-[#35C98A]" />
-                  )}
+          {/* Profile Details & Social Actions */}
+          <div className="flex flex-col justify-between gap-6">
+            <div className="space-y-5">
+              {/* Story Ring Header */}
+              <div className="flex items-center gap-3.5">
+                <div
+                  className={`p-[2.5px] rounded-full shrink-0 ${
+                    targetProfile.isOnline
+                      ? 'nm-story-ring'
+                      : 'bg-zinc-200 dark:bg-zinc-800'
+                  }`}
+                >
+                  <div className="w-14 h-14 rounded-full bg-white dark:bg-black p-[2px]">
+                    <div className="w-full h-full rounded-full bg-zinc-100 dark:bg-zinc-900 overflow-hidden flex items-center justify-center">
+                      {targetProfile.mainPhotoUrl ? (
+                        <img
+                          src={targetProfile.mainPhotoUrl}
+                          alt={targetProfile.displayName}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <User className="w-6 h-6 text-zinc-400 dark:text-zinc-600" />
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <p className="text-sm text-slate-500 dark:text-[#A7AFBF] mt-1">
-                  {targetProfile.city}
-                  {targetProfile.country ? ` · ${targetProfile.country}` : ''}
-                  {targetProfile.occupation ? ` · ${targetProfile.occupation}` : ''}
-                </p>
+
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <h1 className="font-display text-2xl font-bold text-zinc-900 dark:text-white truncate">
+                      {targetProfile.displayName},{' '}
+                      <span className="tabular-nums">{targetProfile.age}</span>
+                    </h1>
+                    {targetProfile.verificationStatus === 'verified' && (
+                      <BadgeCheck className="w-5 h-5 text-[#3897F0] shrink-0" />
+                    )}
+                  </div>
+                  <p className="text-sm text-zinc-500 dark:text-zinc-400 truncate">
+                    {[targetProfile.city, targetProfile.country, targetProfile.occupation]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </div>
               </div>
 
               {compatibility && (
-                <div className="p-3.5 rounded-2xl bg-[#9B7BFF]/10 border border-[#9B7BFF]/25 space-y-1">
-                  <p className="text-xs font-semibold text-[#9B7BFF] flex items-center gap-1.5 tabular-nums">
-                    <Sparkles className="w-4 h-4" />
+                <div className="py-3 border-t border-b border-zinc-200 dark:border-zinc-800 space-y-1">
+                  <p className="text-xs font-semibold text-[#FF305C] flex items-center gap-1.5 tabular-nums">
+                    <Sparkles className="w-3.5 h-3.5" />
                     {t('matchmaking.scoreLabel', { score: compatibility.score })}
                   </p>
-                  <p className="text-[11px] text-slate-600 dark:text-[#A7AFBF]">
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
                     {t('matchmaking.disclaimer')}
                   </p>
                 </div>
               )}
 
               {targetProfile.biography && (
-                <p className="text-sm leading-relaxed text-slate-700 dark:text-white/90">
+                <p className="text-sm sm:text-[15px] leading-relaxed text-zinc-800 dark:text-zinc-200">
                   {targetProfile.biography}
                 </p>
               )}
 
-              <div className="space-y-2 text-xs text-slate-600 dark:text-[#A7AFBF]">
+              <div className="space-y-2 text-xs sm:text-sm text-zinc-600 dark:text-zinc-400">
                 <p>
-                  <strong className="text-slate-900 dark:text-white">
+                  <strong className="text-zinc-900 dark:text-white font-semibold">
                     {t('common.relationshipGoals')}:
                   </strong>{' '}
                   {t(`common.goals.${targetProfile.relationshipGoals}`)}
                 </p>
                 {targetProfile.interests?.length > 0 && (
                   <p>
-                    <strong className="text-slate-900 dark:text-white">
+                    <strong className="text-zinc-900 dark:text-white font-semibold">
                       {t('common.interests')}:
                     </strong>{' '}
                     {targetProfile.interests
@@ -496,7 +538,7 @@ export const UserProfileViewPage: React.FC = () => {
                 )}
                 {targetProfile.languages?.length > 0 && (
                   <p>
-                    <strong className="text-slate-900 dark:text-white">
+                    <strong className="text-zinc-900 dark:text-white font-semibold">
                       {t('common.languages')}:
                     </strong>{' '}
                     {targetProfile.languages.join(' · ')}
@@ -505,11 +547,11 @@ export const UserProfileViewPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Action Buttons */}
+            {/* Action Bar */}
             {!isOwn && (
-              <div className="space-y-2.5 pt-4 border-t border-slate-200 dark:border-white/10">
+              <div className="space-y-3 pt-4 border-t border-zinc-200 dark:border-zinc-800">
                 {blocked ? (
-                  <div className="p-3 rounded-xl bg-[#F05265]/15 text-xs text-[#F05265] flex items-center justify-between">
+                  <div className="py-3 px-4 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-xs text-[#FF305C] flex items-center justify-between gap-2">
                     <span>{t('profile.blockedNotice')}</span>
                     <button
                       type="button"
@@ -521,11 +563,96 @@ export const UserProfileViewPage: React.FC = () => {
                   </div>
                 ) : (
                   <>
+                    {/* Instagram-style Icon Action Bar */}
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1">
+                        {!isMutualMatch && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={acting}
+                              onClick={() => handleLike('like')}
+                              aria-label={isLiked ? t('card.likedBtn') : t('nearby.like')}
+                              title={isLiked ? t('card.likedBtn') : t('nearby.like')}
+                              className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors disabled:opacity-50 ${
+                                isLiked
+                                  ? 'text-[#FF305C]'
+                                  : 'text-zinc-900 dark:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                              }`}
+                            >
+                              <Heart className={`w-6 h-6 ${isLiked ? 'fill-current' : ''}`} />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={acting}
+                              onClick={() => handleLike('superlike')}
+                              aria-label={t('nearby.superlike')}
+                              title={t('nearby.superlike')}
+                              className="w-11 h-11 rounded-full text-zinc-900 dark:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900 flex items-center justify-center transition-colors disabled:opacity-50"
+                            >
+                              <Sparkles className="w-5 h-5" />
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          disabled={acting}
+                          onClick={() => {
+                            if (isMutualMatch && myProfile) {
+                              navigate(`/messages/${makePairId(myProfile.uid, targetProfile.uid)}`);
+                            } else {
+                              setIcebreakerOpen(true);
+                            }
+                          }}
+                          aria-label={t('card.sendMessageBtn')}
+                          title={t('card.sendMessageBtn')}
+                          className="w-11 h-11 rounded-full text-zinc-900 dark:text-white hover:bg-zinc-100 dark:hover:bg-zinc-900 flex items-center justify-center transition-colors disabled:opacity-50"
+                        >
+                          <MessageCircle className="w-6 h-6" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={handleToggleSave}
+                          aria-label={peerRel.saved ? t('card.savedProfile') : t('card.saveProfile')}
+                          title={peerRel.saved ? t('card.savedProfile') : t('card.saveProfile')}
+                          className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors ${
+                            peerRel.saved
+                              ? 'text-zinc-900 dark:text-white'
+                              : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                          }`}
+                        >
+                          <Bookmark className={`w-5 h-5 ${peerRel.saved ? 'fill-current' : ''}`} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleBlockToggle}
+                          aria-label={t('profile.blockUser')}
+                          title={t('profile.blockUser')}
+                          className="w-11 h-11 rounded-full text-zinc-500 dark:text-zinc-400 hover:text-[#FF305C] hover:bg-zinc-100 dark:hover:bg-zinc-900 flex items-center justify-center transition-colors"
+                        >
+                          <Ban className="w-5 h-5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setReportOpen(true)}
+                          aria-label={t('profile.reportUser')}
+                          title={t('profile.reportUser')}
+                          className="w-11 h-11 rounded-full text-zinc-500 dark:text-zinc-400 hover:text-amber-500 hover:bg-zinc-100 dark:hover:bg-zinc-900 flex items-center justify-center transition-colors"
+                        >
+                          <Flag className="w-5 h-5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Primary Action Buttons */}
                     <div className="flex flex-wrap gap-2">
                       {isMutualMatch && myProfile ? (
                         <Link
                           to={`/messages/${makePairId(myProfile.uid, targetProfile.uid)}`}
-                          className="flex-1 py-2.5 px-4 rounded-xl bg-[#FF5277] text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                          className="flex-1 h-11 px-4 rounded-xl bg-[#FF305C] hover:bg-[#FF305C]/90 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
                         >
                           <MessageCircle className="w-4 h-4" />
                           <span>{t('card.openChatBtn')}</span>
@@ -537,7 +664,7 @@ export const UserProfileViewPage: React.FC = () => {
                               type="button"
                               disabled={acting}
                               onClick={handleAcceptFriend}
-                              className="flex-1 py-2.5 px-3 rounded-xl bg-[#35C98A] text-[#0D1018] text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
+                              className="flex-1 h-10 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 transition-colors"
                             >
                               <UserCheck className="w-4 h-4" />
                               <span>{t('card.acceptFriendBtn')}</span>
@@ -547,7 +674,7 @@ export const UserProfileViewPage: React.FC = () => {
                               type="button"
                               disabled={acting}
                               onClick={handleCancelFriend}
-                              className="flex-1 py-2.5 px-3 rounded-xl bg-[#9B7BFF]/15 text-[#9B7BFF] border border-[#9B7BFF]/30 text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
+                              className="flex-1 h-10 px-4 rounded-xl bg-zinc-100 dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 transition-colors"
                             >
                               <Check className="w-4 h-4" />
                               <span>{t('card.requestSentBtn')}</span>
@@ -557,7 +684,7 @@ export const UserProfileViewPage: React.FC = () => {
                               type="button"
                               disabled={acting}
                               onClick={() => handleFriendRequest()}
-                              className="flex-1 py-2.5 px-3 rounded-xl bg-[#9B7BFF]/15 text-[#9B7BFF] text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
+                              className="flex-1 h-10 px-4 rounded-xl bg-[#FF305C] hover:bg-[#FF305C]/90 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 transition-colors"
                             >
                               <UserPlus className="w-4 h-4" />
                               <span>{t('card.addFriendBtn')}</span>
@@ -568,58 +695,13 @@ export const UserProfileViewPage: React.FC = () => {
                             type="button"
                             disabled={acting}
                             onClick={() => setIcebreakerOpen(true)}
-                            className="flex-1 py-2.5 px-3 rounded-xl bg-[#FF5277]/15 text-[#FF5277] border border-[#FF5277]/30 text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
+                            className="flex-1 h-10 px-4 rounded-xl bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-900 dark:text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 transition-colors"
                           >
                             <MessageCircle className="w-4 h-4" />
                             <span>{t('card.sendMessageBtn')}</span>
                           </button>
                         </>
                       )}
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      {!isMutualMatch && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={acting}
-                            onClick={() => handleLike('like')}
-                            className={`flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 ${
-                              isLiked
-                                ? 'bg-[#FF5277]/20 text-[#FF5277] border border-[#FF5277]/40'
-                                : 'bg-[#FF5277] text-white'
-                            }`}
-                          >
-                            <Heart className={`w-4 h-4 ${isLiked ? 'fill-current' : ''}`} />
-                            <span>{isLiked ? t('card.likedBtn') : t('nearby.like')}</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={acting}
-                            onClick={() => handleLike('superlike')}
-                            className="py-2.5 px-4 rounded-xl bg-[#9B7BFF]/15 text-[#9B7BFF] text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
-                          >
-                            <Sparkles className="w-4 h-4" />
-                            <span>{t('nearby.superlike')}</span>
-                          </button>
-                        </>
-                      )}
-                      <button
-                        type="button"
-                        onClick={handleBlockToggle}
-                        className="p-2.5 rounded-xl bg-slate-100 dark:bg-[#202737] text-slate-600 dark:text-[#A7AFBF] hover:text-[#F05265]"
-                        aria-label={t('profile.blockUser')}
-                      >
-                        <Ban className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setReportOpen(true)}
-                        className="p-2.5 rounded-xl bg-slate-100 dark:bg-[#202737] text-slate-600 dark:text-[#A7AFBF] hover:text-[#F2B749]"
-                        aria-label={t('profile.reportUser')}
-                      >
-                        <Flag className="w-4 h-4" />
-                      </button>
                     </div>
                   </>
                 )}
@@ -628,24 +710,61 @@ export const UserProfileViewPage: React.FC = () => {
           </div>
         </div>
 
+        {/* 3-Column Square Photo Grid */}
+        {visiblePhotos.length > 0 && (
+          <section className="space-y-4">
+            <div className="grid grid-cols-3 gap-1 sm:gap-2">
+              {visiblePhotos.map((ph, idx) => {
+                const isActive = idx === photoIdx;
+                return (
+                  <button
+                    key={ph.photoId}
+                    type="button"
+                    onClick={() => {
+                      setPhotoIdx(idx);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className={`relative aspect-square bg-zinc-100 dark:bg-zinc-900 overflow-hidden group transition-opacity ${
+                      isActive ? 'ring-2 ring-[#FF305C]' : 'hover:opacity-90'
+                    }`}
+                  >
+                    <img
+                      src={ph.url}
+                      alt={`${targetProfile.displayName} ${idx + 1}`}
+                      referrerPolicy="no-referrer"
+                      style={{
+                        objectPosition: `${ph.cropX ?? 50}% ${ph.cropY ?? 50}%`,
+                      }}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {/* Contact Me Section (Authorized Channels Only) */}
         <section
           aria-labelledby="contact-me-heading"
-          className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 space-y-4"
+          className="pt-6 border-t border-zinc-200 dark:border-zinc-800 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 id="contact-me-heading" className="font-display text-lg font-bold">
+              <h2
+                id="contact-me-heading"
+                className="font-display text-base sm:text-lg font-bold text-zinc-900 dark:text-white"
+              >
                 {t('profile.contactMeTitle')}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-[#A7AFBF]">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 {t('profile.contactMeSubtitle')}
               </p>
             </div>
             {isOwn && (
               <Link
                 to="/profile/contacts"
-                className="text-xs font-semibold text-[#FF5277] hover:underline"
+                className="text-xs font-semibold text-[#FF305C] hover:underline"
               >
                 {t('profile.myContacts')}
               </Link>
@@ -653,11 +772,11 @@ export const UserProfileViewPage: React.FC = () => {
           </div>
 
           {blocked || visibleContactEntries.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-[#A7AFBF]">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
               {isMutualMatch ? t('profile.noMatchContacts') : t('profile.noPublicContacts')}
             </p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="divide-y divide-zinc-200 dark:divide-zinc-800 border-t border-b border-zinc-200 dark:border-zinc-800">
               {visibleContactEntries.map((method) => {
                 const value = authorizedContacts[method]!;
                 const href = getContactExternalUrl(method, value);
@@ -668,18 +787,20 @@ export const UserProfileViewPage: React.FC = () => {
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 hover:border-[#FF5277]/50 flex items-center justify-between gap-3 transition-colors"
+                    className="py-3.5 px-1 flex items-center justify-between gap-3 hover:bg-zinc-50 dark:hover:bg-zinc-950 transition-colors"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <Icon className="w-4 h-4 text-[#FF5277] shrink-0" />
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <Icon className="w-4 h-4 text-[#FF305C] shrink-0" />
                       <div className="min-w-0">
-                        <p className="text-[11px] text-slate-500 dark:text-[#A7AFBF]">
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                           {t(`contacts.${method}`)}
                         </p>
-                        <p className="text-xs font-semibold truncate">{value}</p>
+                        <p className="text-sm font-medium text-zinc-900 dark:text-white truncate">
+                          {value}
+                        </p>
                       </div>
                     </div>
-                    <ExternalLink className="w-3.5 h-3.5 text-[#A7AFBF] shrink-0" />
+                    <ExternalLink className="w-4 h-4 text-zinc-400 shrink-0" />
                   </a>
                 ) : null;
               })}
@@ -706,11 +827,13 @@ export const UserProfileViewPage: React.FC = () => {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
             <form
               onSubmit={handleReport}
-              className="max-w-md w-full rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 space-y-4"
+              className="max-w-md w-full rounded-2xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-6 space-y-4"
             >
-              <h3 className="font-display text-lg font-bold">{t('profile.reportUser')}</h3>
+              <h3 className="font-display text-lg font-bold text-zinc-900 dark:text-white">
+                {t('profile.reportUser')}
+              </h3>
               {reportSent ? (
-                <p className="text-sm text-[#35C98A]">{t('legal.contactSuccess')}</p>
+                <p className="text-sm text-emerald-500">{t('legal.contactSuccess')}</p>
               ) : (
                 <>
                   <input
@@ -718,26 +841,26 @@ export const UserProfileViewPage: React.FC = () => {
                     required
                     value={reportReason}
                     onChange={(e) => setReportReason(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF305C]"
                   />
                   <textarea
                     rows={3}
                     value={reportDetails}
                     onChange={(e) => setReportDetails(e.target.value)}
                     placeholder={t('legal.messageLabel')}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF305C]"
                   />
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setReportOpen(false)}
-                      className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-[#202737] text-xs font-medium"
+                      className="px-4 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-white text-xs font-semibold"
                     >
                       {t('common.cancel')}
                     </button>
                     <button
                       type="submit"
-                      className="px-4 py-2 rounded-xl bg-[#F05265] text-white text-xs font-semibold"
+                      className="px-4 py-2 rounded-lg bg-[#FF305C] text-white text-xs font-semibold"
                     >
                       {t('common.confirm')}
                     </button>

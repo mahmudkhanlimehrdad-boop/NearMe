@@ -8,22 +8,22 @@ export const LanguageSelector: React.FC<{ compact?: boolean }> = ({ compact = fa
   const { language, changeLanguage } = useApp();
 
   return (
-    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-[#A7AFBF]">
-      <Globe className="w-4 h-4 text-[#9B7BFF] shrink-0" aria-hidden="true" />
+    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400">
+      <Globe className="w-4 h-4 text-zinc-500 dark:text-zinc-400 shrink-0" aria-hidden="true" />
       <span className="sr-only">Language</span>
       <select
         aria-label="Language"
         value={language}
         onChange={(e) => changeLanguage(e.target.value as LanguageCode)}
-        className={`bg-transparent border border-slate-300 dark:border-white/10 rounded-lg px-2 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#9B7BFF] ${
-          compact ? 'max-w-[105px]' : ''
+        className={`bg-transparent border border-zinc-200 dark:border-zinc-800 rounded-xl px-2 py-1.5 text-xs text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF305C] ${
+          compact ? 'max-w-[100px]' : ''
         }`}
       >
         {SUPPORTED_LANGUAGES.map((lang) => (
           <option
             key={lang.code}
             value={lang.code}
-            className="bg-white text-slate-900 dark:bg-[#171C28] dark:text-white"
+            className="bg-white text-zinc-900 dark:bg-zinc-950 dark:text-white"
           >
             {lang.nativeName}
           </option>

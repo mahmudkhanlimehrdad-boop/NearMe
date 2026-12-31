@@ -200,11 +200,11 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
         data-testid="pwa-install-btn"
         className={
           compact
-            ? 'inline-flex items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-[#202737] border border-slate-300 dark:border-white/10 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-slate-800 dark:text-white hover:bg-slate-200 dark:hover:bg-[#2a3347] transition-colors whitespace-nowrap shrink-0'
-            : 'inline-flex items-center justify-center gap-2 rounded-xl bg-white dark:bg-[#171C28] border border-slate-300 dark:border-white/15 px-4 py-3 text-xs sm:text-sm font-medium text-slate-800 dark:text-white hover:bg-slate-100 dark:hover:bg-[#202737] transition-colors whitespace-nowrap shrink-0'
+            ? 'inline-flex items-center gap-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-zinc-900 dark:text-white hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors whitespace-nowrap shrink-0'
+            : 'w-full inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 px-4 py-2.5 text-xs sm:text-sm font-medium text-zinc-900 dark:text-white hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors whitespace-nowrap shrink-0'
         }
       >
-        <Download className="w-4 h-4 text-[#FF5277] shrink-0" />
+        <Download className="w-4 h-4 text-[#FF305C] shrink-0" />
         <span className={compact ? 'hidden sm:inline' : ''}>
           {compact ? t('pwa.installShort') : t('pwa.installApp')}
         </span>

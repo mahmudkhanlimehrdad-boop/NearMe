@@ -1,92 +1,50 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Check, ChevronLeft, ChevronRight, MapPin, ShieldCheck, Upload } from 'lucide-react';
+import { ArrowRight, Camera, Check, User } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { Gender, PreferredGender, RelationshipGoal } from '../../types/nearme';
+import type { Gender } from '../../types/nearme';
 import { useApp } from '../../contexts/AppContext';
 import {
   completeOnboarding,
   ensureUserRecords,
-  updateAccountSettings,
-  updateUserPreferences,
   updateUserProfile,
   uploadProfilePhoto,
 } from '../../services/profileService';
-import { updateNearbyLocation } from '../../services/discoveryService';
-import {
-  INTEREST_OPTIONS,
-  isAdult18Plus,
-  SUPPORTED_PROFILE_LANGUAGES,
-} from '../../utils/validation';
 import { formatGoogleAuthError } from '../../utils/authErrors';
 import { NearMeLogo } from '../../components/NearMeLogo';
 import { LanguageSelector } from '../../components/LanguageSelector';
 
+const inputClass =
+  'w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-[#FF305C] focus:border-transparent transition-shadow';
+
 export const OnboardingPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { firebaseUser, account, profile, preferences, settings, language, refreshUserData } = useApp();
+  const { firebaseUser, account, profile, language, refreshUserData } = useApp();
+  const isFa = language === 'fa';
 
-  const [step, setStep] = useState(1);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-
-  // Step 2: 18+ confirmation
-  const [birthDate, setBirthDate] = useState(profile?.birthDate || '1998-01-01');
-  const [ageConfirmed, setAgeConfirmed] = useState(true);
-
-  // Step 3: Personal Info
   const [displayName, setDisplayName] = useState(profile?.displayName || '');
   const [gender, setGender] = useState<Gender>(profile?.gender || 'other');
-  const [country, setCountry] = useState(profile?.country || '');
-  const [city, setCity] = useState(profile?.city || '');
-  const [occupation, setOccupation] = useState(profile?.occupation || '');
-
-  // Step 4: Bio, Interests, Languages, Main Photo
+  const [country, setCountry] = useState(
+    profile?.country && profile.country !== 'International' ? profile.country : ''
+  );
+  const [city, setCity] = useState(profile?.city && profile.city !== 'Global' ? profile.city : '');
   const [biography, setBiography] = useState(profile?.biography || '');
-  const [interests, setInterests] = useState<string[]>(profile?.interests || ['travel', 'music']);
-  const [languages, setLanguages] = useState<string[]>(profile?.languages || ['English']);
-  const [relationshipGoals, setRelationshipGoals] = useState<RelationshipGoal>(
-    profile?.relationshipGoals || 'serious'
-  );
-  const [photoUploading, setPhotoUploading] = useState(false);
   const [mainPhotoPreview, setMainPhotoPreview] = useState(profile?.mainPhotoUrl || '');
-
-  // Step 5: Preferences
-  const [preferredGender, setPreferredGender] = useState<PreferredGender>(
-    preferences?.preferredGender || 'everyone'
-  );
-  const [minAge, setMinAge] = useState(preferences?.minimumAge || 18);
-  const [maxAge, setMaxAge] = useState(preferences?.maximumAge || 45);
-  const [radiusKm, setRadiusKm] = useState(preferences?.searchRadiusKm || 10);
-
-  // Step 6: Permissions
-  const [gpsStatus, setGpsStatus] = useState<'idle' | 'granted' | 'denied'>('idle');
-  const [notifStatus, setNotifStatus] = useState<'idle' | 'granted' | 'denied'>('idle');
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (profile) {
       setDisplayName((prev) => prev || profile.displayName);
-      setBirthDate((prev) => prev || profile.birthDate || '1998-01-01');
-      setGender(profile.gender || 'other');
+      setGender((prev) => (prev === 'other' && profile.gender ? profile.gender : prev));
       setCountry((prev) => prev || (profile.country === 'International' ? '' : profile.country));
       setCity((prev) => prev || (profile.city === 'Global' ? '' : profile.city));
       setBiography((prev) => prev || profile.biography || '');
       if (profile.mainPhotoUrl) setMainPhotoPreview(profile.mainPhotoUrl);
     }
   }, [profile]);
-
-  const toggleInterest = (item: string) => {
-    setInterests((prev) =>
-      prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item].slice(0, 10)
-    );
-  };
-
-  const toggleLanguage = (lang: string) => {
-    setLanguages((prev) =>
-      prev.includes(lang) ? prev.filter((l) => l !== lang) : [...prev, lang].slice(0, 8)
-    );
-  };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -110,168 +68,7 @@ export const OnboardingPage: React.FC = () => {
     }
   };
 
-  const handleEnableGps = () => {
-    if (!firebaseUser || !('geolocation' in navigator)) {
-      setGpsStatus('denied');
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        await updateNearbyLocation(firebaseUser.uid, pos.coords.latitude, pos.coords.longitude, radiusKm);
-        setGpsStatus('granted');
-      },
-      () => setGpsStatus('denied'),
-      { enableHighAccuracy: false, timeout: 10000 }
-    );
-  };
-
-  const handleEnableNotifications = async () => {
-    if (!firebaseUser || typeof Notification === 'undefined') {
-      setNotifStatus('denied');
-      return;
-    }
-    const res = await Notification.requestPermission();
-    if (res === 'granted') {
-      await updateAccountSettings(firebaseUser.uid, {
-        notifications: {
-          ...(settings?.notifications ?? {
-            matches: true,
-            messages: true,
-            likes: true,
-            verification: true,
-            subscriptions: true,
-            security: true,
-            browserPush: true,
-          }),
-          browserPush: true,
-        },
-      });
-      setNotifStatus('granted');
-    } else {
-      setNotifStatus('denied');
-    }
-  };
-
-  const handleNext = async () => {
-    setError('');
-    if (!firebaseUser) return;
-
-    if (step === 2) {
-      if (!ageConfirmed || !isAdult18Plus(birthDate)) {
-        setError(t('errors.under18'));
-        return;
-      }
-    }
-
-    if (step === 3) {
-      const cleanName = displayName.trim();
-      if (!cleanName || !country.trim() || !city.trim()) {
-        setError(t('errors.required'));
-        return;
-      }
-      if (cleanName.length < 2) {
-        setError(
-          language === 'fa'
-            ? 'نام نمایشی باید حداقل ۲ کاراکتر باشد.'
-            : 'Display name must be at least 2 characters.'
-        );
-        return;
-      }
-      setSaving(true);
-      try {
-        if (!account || !profile) {
-          await ensureUserRecords({
-            uid: firebaseUser.uid,
-            displayName: cleanName,
-            email: firebaseUser.email,
-            birthDate,
-            emailVerified: firebaseUser.emailVerified,
-            language,
-          });
-        }
-        await updateUserProfile(firebaseUser.uid, {
-          displayName: cleanName,
-          birthDate,
-          gender,
-          country: country.trim(),
-          city: city.trim(),
-          occupation: occupation.trim(),
-        });
-      } catch (err) {
-        setError(
-          formatGoogleAuthError(err, language, t('errors.generic'), undefined, 'email').message
-        );
-        setSaving(false);
-        return;
-      }
-      setSaving(false);
-    }
-
-    if (step === 4) {
-      setSaving(true);
-      try {
-        if (!profile) {
-          await ensureUserRecords({
-            uid: firebaseUser.uid,
-            displayName: displayName.trim() || firebaseUser.displayName,
-            email: firebaseUser.email,
-            birthDate,
-            emailVerified: firebaseUser.emailVerified,
-            language,
-          });
-        }
-        await updateUserProfile(firebaseUser.uid, {
-          biography: biography.trim(),
-          interests,
-          languages,
-          relationshipGoals,
-        });
-      } catch (err) {
-        setError(
-          formatGoogleAuthError(err, language, t('errors.generic'), undefined, 'email').message
-        );
-        setSaving(false);
-        return;
-      }
-      setSaving(false);
-    }
-
-    if (step === 5) {
-      setSaving(true);
-      try {
-        if (!preferences || !profile) {
-          await ensureUserRecords({
-            uid: firebaseUser.uid,
-            displayName: displayName.trim() || firebaseUser.displayName,
-            email: firebaseUser.email,
-            birthDate,
-            emailVerified: firebaseUser.emailVerified,
-            language,
-          });
-        }
-        await updateUserProfile(firebaseUser.uid, { preferredGender });
-        await updateUserPreferences(firebaseUser.uid, {
-          preferredGender,
-          minimumAge: Math.max(18, minAge),
-          maximumAge: Math.max(Math.max(18, minAge), maxAge),
-          searchRadiusKm: radiusKm,
-        });
-      } catch (err) {
-        setError(
-          formatGoogleAuthError(err, language, t('errors.generic'), undefined, 'email').message
-        );
-        setSaving(false);
-        return;
-      }
-      setSaving(false);
-    }
-
-    if (step < 6) {
-      setStep((s) => s + 1);
-    }
-  };
-
-  const handleFinish = async () => {
+  const handleSkip = async () => {
     if (!firebaseUser) return;
     setError('');
     setSaving(true);
@@ -281,7 +78,6 @@ export const OnboardingPage: React.FC = () => {
           uid: firebaseUser.uid,
           displayName: displayName.trim() || firebaseUser.displayName,
           email: firebaseUser.email,
-          birthDate,
           emailVerified: firebaseUser.emailVerified,
           language,
         });
@@ -298,407 +94,229 @@ export const OnboardingPage: React.FC = () => {
     }
   };
 
+  const handleSaveAndEnter = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!firebaseUser) return;
+    setError('');
+
+    const cleanName = displayName.trim();
+    if (cleanName && cleanName.length < 2) {
+      setError(
+        isFa
+          ? 'نام نمایشی باید حداقل ۲ کاراکتر باشد.'
+          : 'Display name must be at least 2 characters.'
+      );
+      return;
+    }
+
+    setSaving(true);
+    try {
+      if (!account || !profile) {
+        await ensureUserRecords({
+          uid: firebaseUser.uid,
+          displayName: cleanName || firebaseUser.displayName,
+          email: firebaseUser.email,
+          emailVerified: firebaseUser.emailVerified,
+          language,
+        });
+      }
+
+      const patch: Partial<{
+        displayName: string;
+        gender: Gender;
+        country: string;
+        city: string;
+        biography: string;
+      }> = {
+        gender,
+        biography: biography.trim(),
+      };
+      if (cleanName.length >= 2) patch.displayName = cleanName;
+      if (country.trim()) patch.country = country.trim();
+      if (city.trim()) patch.city = city.trim();
+
+      await updateUserProfile(firebaseUser.uid, patch);
+      await completeOnboarding(firebaseUser.uid);
+      await refreshUserData();
+      navigate('/nearby', { replace: true });
+    } catch (err) {
+      setError(
+        formatGoogleAuthError(err, language, t('errors.generic'), undefined, 'email').message
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-[#F6F7FB] dark:bg-[#0D1018] text-slate-900 dark:text-white flex flex-col">
-      <header className="h-16 px-6 max-w-4xl w-full mx-auto flex items-center justify-between">
-        <NearMeLogo />
+    <div className="min-h-screen bg-white dark:bg-black text-zinc-950 dark:text-white flex flex-col">
+      <header className="h-16 px-4 sm:px-6 max-w-4xl w-full mx-auto flex items-center justify-between gap-4">
+        <NearMeLogo size={28} />
         <LanguageSelector compact />
       </header>
 
-      <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-8">
-        <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 sm:p-8 space-y-6">
-          {/* Progress */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#A7AFBF]">
-              <span>{t('onboarding.title')}</span>
-              <span className="tabular-nums">{t('onboarding.stepLabel', { current: step, total: 6 })}</span>
-            </div>
-            <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-[#202737] overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-[#FF5277] to-[#9B7BFF] transition-all duration-300"
-                style={{ width: `${(step / 6) * 100}%` }}
-              />
-            </div>
+      <main className="flex-1 flex items-center justify-center px-4 py-6 sm:p-6">
+        <form
+          onSubmit={handleSaveAndEnter}
+          className="max-w-lg w-full rounded-3xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-6 sm:p-8 space-y-6"
+        >
+          <div className="text-center space-y-1">
+            <h1 className="font-display text-2xl font-extrabold tracking-tight">
+              {isFa ? 'تکمیل سریع پروفایل' : 'Quick profile setup'}
+            </h1>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              {isFa
+                ? 'اختیاری است؛ همین الان می‌توانید رد شوید و بعداً کامل کنید.'
+                : 'Optional — you can skip now and finish anytime later.'}
+            </p>
           </div>
 
           {error && (
-            <div role="alert" className="p-3 rounded-xl bg-[#F05265]/15 border border-[#F05265]/30 text-xs text-[#F05265]">
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400"
+            >
               {error}
             </div>
           )}
 
-          {/* Step 1 */}
-          {step === 1 && (
-            <div className="space-y-4 py-4">
-              <h1 className="font-display text-2xl font-bold">{t('onboarding.step1Title')}</h1>
-              <p className="text-sm text-slate-600 dark:text-[#A7AFBF] leading-relaxed">
-                {t('onboarding.step1Desc')}
-              </p>
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#202737] text-xs text-slate-600 dark:text-[#A7AFBF] space-y-2">
-                <p>{t('welcome.independentNotice')}</p>
-                <p>{t('welcome.ageNotice')}</p>
+          {/* Circular Avatar Upload */}
+          <div className="flex flex-col items-center gap-2.5">
+            <label className="relative cursor-pointer group">
+              <div className="nm-story-ring p-[3px] rounded-full w-24 h-24">
+                <div className="w-full h-full rounded-full bg-white dark:bg-black p-[2px]">
+                  <div className="w-full h-full rounded-full bg-zinc-100 dark:bg-zinc-900 overflow-hidden flex items-center justify-center">
+                    {mainPhotoPreview ? (
+                      <img
+                        src={mainPhotoPreview}
+                        alt="Profile"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <User className="w-9 h-9 text-zinc-400" />
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
-          )}
+              <span className="absolute bottom-0 end-0 w-8 h-8 rounded-full bg-[#FF305C] text-white border-2 border-white dark:border-zinc-950 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+                <Camera className="w-4 h-4" />
+              </span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                onChange={handlePhotoUpload}
+                disabled={photoUploading || saving}
+              />
+            </label>
+            <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+              {photoUploading
+                ? t('common.loading')
+                : isFa
+                  ? 'افزودن عکس پروفایل (اختیاری)'
+                  : 'Add a profile photo (optional)'}
+            </span>
+          </div>
 
-          {/* Step 2 */}
-          {step === 2 && (
-            <div className="space-y-4">
-              <h2 className="font-display text-xl font-bold">{t('onboarding.step2Title')}</h2>
-              <p className="text-sm text-slate-600 dark:text-[#A7AFBF]">{t('onboarding.step2Desc')}</p>
+          <div className="space-y-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium mb-1.5 text-slate-600 dark:text-[#A7AFBF]">
-                  {t('auth.birthDate')}
-                </label>
-                <input
-                  type="date"
-                  value={birthDate}
-                  onChange={(e) => setBirthDate(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
-                />
-              </div>
-              <label className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-[#A7AFBF]">
-                <input
-                  type="checkbox"
-                  checked={ageConfirmed}
-                  onChange={(e) => setAgeConfirmed(e.target.checked)}
-                  className="mt-0.5 accent-[#FF5277]"
-                />
-                <span>{t('auth.age18Confirm')}</span>
-              </label>
-            </div>
-          )}
-
-          {/* Step 3 */}
-          {step === 3 && (
-            <div className="space-y-4">
-              <h2 className="font-display text-xl font-bold">{t('onboarding.step3Title')}</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium mb-1.5 text-slate-600 dark:text-[#A7AFBF]">
-                    {t('auth.displayName')}
-                  </label>
-                  <input
-                    type="text"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium mb-1.5 text-slate-600 dark:text-[#A7AFBF]">
-                    {t('common.gender')}
-                  </label>
-                  <select
-                    value={gender}
-                    onChange={(e) => setGender(e.target.value as Gender)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
-                  >
-                    <option value="woman">{t('common.genders.woman')}</option>
-                    <option value="man">{t('common.genders.man')}</option>
-                    <option value="nonbinary">{t('common.genders.nonbinary')}</option>
-                    <option value="other">{t('common.genders.other')}</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium mb-1.5 text-slate-600 dark:text-[#A7AFBF]">
-                    {t('common.country')}
-                  </label>
-                  <input
-                    type="text"
-                    value={country}
-                    onChange={(e) => setCountry(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium mb-1.5 text-slate-600 dark:text-[#A7AFBF]">
-                    {t('common.city')}
-                  </label>
-                  <input
-                    type="text"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-medium mb-1.5 text-slate-600 dark:text-[#A7AFBF]">
-                  {t('common.occupation')}
+                <label className="block text-xs font-medium mb-1.5 text-zinc-600 dark:text-zinc-400">
+                  {t('auth.displayName')}
                 </label>
                 <input
                   type="text"
-                  value={occupation}
-                  onChange={(e) => setOccupation(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Step 4 */}
-          {step === 4 && (
-            <div className="space-y-4">
-              <h2 className="font-display text-xl font-bold">{t('onboarding.step4Title')}</h2>
-              <div className="flex items-center gap-4">
-                <div className="w-20 h-20 rounded-2xl bg-slate-100 dark:bg-[#202737] overflow-hidden flex items-center justify-center shrink-0">
-                  {mainPhotoPreview ? (
-                    <img src={mainPhotoPreview} alt="Profile" className="w-full h-full object-cover" />
-                  ) : (
-                    <Upload className="w-6 h-6 text-[#A7AFBF]" />
-                  )}
-                </div>
-                <label className="px-4 py-2.5 rounded-xl bg-[#202737] text-white text-xs font-medium cursor-pointer hover:bg-[#2a3347]">
-                  {photoUploading ? t('common.loading') : t('photos.uploadBtn')}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="hidden"
-                    onChange={handlePhotoUpload}
-                    disabled={photoUploading}
-                  />
-                </label>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium mb-1.5 text-slate-600 dark:text-[#A7AFBF]">
-                  {t('common.biography')}
-                </label>
-                <textarea
-                  rows={3}
-                  value={biography}
-                  onChange={(e) => setBiography(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
+                  maxLength={60}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className={inputClass}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium mb-1.5 text-slate-600 dark:text-[#A7AFBF]">
-                  {t('common.relationshipGoals')}
+                <label className="block text-xs font-medium mb-1.5 text-zinc-600 dark:text-zinc-400">
+                  {t('common.gender')}
                 </label>
                 <select
-                  value={relationshipGoals}
-                  onChange={(e) => setRelationshipGoals(e.target.value as RelationshipGoal)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value as Gender)}
+                  className={inputClass}
                 >
-                  <option value="serious">{t('common.goals.serious')}</option>
-                  <option value="casual">{t('common.goals.casual')}</option>
-                  <option value="friendship">{t('common.goals.friendship')}</option>
-                  <option value="networking">{t('common.goals.networking')}</option>
-                  <option value="undecided">{t('common.goals.undecided')}</option>
-                </select>
-              </div>
-
-              <div>
-                <p className="text-xs font-medium mb-2 text-slate-600 dark:text-[#A7AFBF]">
-                  {t('common.interests')}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {INTEREST_OPTIONS.map((opt) => {
-                    const selected = interests.includes(opt);
-                    return (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => toggleInterest(opt)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                          selected
-                            ? 'bg-[#FF5277] text-white'
-                            : 'bg-slate-100 dark:bg-[#202737] text-slate-600 dark:text-[#A7AFBF]'
-                        }`}
-                      >
-                        {t(`common.interestLabels.${opt}`)}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-medium mb-2 text-slate-600 dark:text-[#A7AFBF]">
-                  {t('common.languages')}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {SUPPORTED_PROFILE_LANGUAGES.map((lang) => {
-                    const selected = languages.includes(lang);
-                    return (
-                      <button
-                        key={lang}
-                        type="button"
-                        onClick={() => toggleLanguage(lang)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                          selected
-                            ? 'bg-[#9B7BFF] text-white'
-                            : 'bg-slate-100 dark:bg-[#202737] text-slate-600 dark:text-[#A7AFBF]'
-                        }`}
-                      >
-                        {lang}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Step 5 */}
-          {step === 5 && (
-            <div className="space-y-4">
-              <h2 className="font-display text-xl font-bold">{t('onboarding.step5Title')}</h2>
-              <div>
-                <label className="block text-xs font-medium mb-1.5 text-slate-600 dark:text-[#A7AFBF]">
-                  {t('common.preferredGender')}
-                </label>
-                <select
-                  value={preferredGender}
-                  onChange={(e) => setPreferredGender(e.target.value as PreferredGender)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
-                >
-                  <option value="everyone">{t('common.genders.everyone')}</option>
                   <option value="woman">{t('common.genders.woman')}</option>
                   <option value="man">{t('common.genders.man')}</option>
                   <option value="nonbinary">{t('common.genders.nonbinary')}</option>
+                  <option value="other">{t('common.genders.other')}</option>
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium mb-1.5 text-slate-600 dark:text-[#A7AFBF]">
-                    {t('discover.minAge')}
-                  </label>
-                  <input
-                    type="number"
-                    min={18}
-                    max={99}
-                    value={minAge}
-                    onChange={(e) => setMinAge(Math.max(18, Number(e.target.value)))}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium mb-1.5 text-slate-600 dark:text-[#A7AFBF]">
-                    {t('discover.maxAge')}
-                  </label>
-                  <input
-                    type="number"
-                    min={18}
-                    max={99}
-                    value={maxAge}
-                    onChange={(e) => setMaxAge(Math.max(18, Number(e.target.value)))}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm tabular-nums"
-                  />
-                </div>
-              </div>
+
               <div>
-                <label className="block text-xs font-medium mb-1.5 text-slate-600 dark:text-[#A7AFBF]">
-                  {t('nearby.radiusLabel')}: <span className="tabular-nums">{radiusKm} km</span>
+                <label className="block text-xs font-medium mb-1.5 text-zinc-600 dark:text-zinc-400">
+                  {t('common.country')}
                 </label>
                 <input
-                  type="range"
-                  min={1}
-                  max={50}
-                  value={radiusKm}
-                  onChange={(e) => setRadiusKm(Number(e.target.value))}
-                  className="w-full accent-[#FF5277]"
+                  type="text"
+                  maxLength={80}
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium mb-1.5 text-zinc-600 dark:text-zinc-400">
+                  {t('common.city')}
+                </label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  className={inputClass}
                 />
               </div>
             </div>
-          )}
 
-          {/* Step 6 */}
-          {step === 6 && (
-            <div className="space-y-4">
-              <h2 className="font-display text-xl font-bold">{t('onboarding.step6Title')}</h2>
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#202737] space-y-3">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-1">
-                    <p className="text-sm font-semibold flex items-center gap-2">
-                      <MapPin className="w-4 h-4 text-[#FF5277]" />
-                      {t('onboarding.enableGpsNow')}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-[#A7AFBF]">
-                      {t('nearby.enablePromptDesc')}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleEnableGps}
-                    className="px-3.5 py-2 rounded-xl bg-[#FF5277] text-white text-xs font-semibold shrink-0"
-                  >
-                    {gpsStatus === 'granted' ? <Check className="w-4 h-4" /> : t('nearby.enableBtn')}
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#202737] space-y-3">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-1">
-                    <p className="text-sm font-semibold flex items-center gap-2">
-                      <Bell className="w-4 h-4 text-[#9B7BFF]" />
-                      {t('onboarding.enableNotificationsNow')}
-                    </p>
-                    <p className="text-xs text-slate-500 dark:text-[#A7AFBF]">
-                      {t('notifications.pushDesc')}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleEnableNotifications}
-                    className="px-3.5 py-2 rounded-xl bg-[#9B7BFF] text-white text-xs font-semibold shrink-0"
-                  >
-                    {notifStatus === 'granted' ? (
-                      <Check className="w-4 h-4" />
-                    ) : (
-                      t('notifications.enablePush')
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-[#A7AFBF]">
-                <ShieldCheck className="w-4 h-4 text-[#35C98A]" />
-                <span>{t('contacts.sectionDesc')}</span>
-              </div>
+            <div>
+              <label className="block text-xs font-medium mb-1.5 text-zinc-600 dark:text-zinc-400">
+                {t('common.biography')}
+              </label>
+              <textarea
+                rows={2}
+                maxLength={600}
+                value={biography}
+                onChange={(e) => setBiography(e.target.value)}
+                className={inputClass}
+              />
             </div>
-          )}
-
-          {/* Footer Controls */}
-          <div className="pt-4 border-t border-slate-200 dark:border-white/10 flex items-center justify-between gap-3">
-            {step > 1 ? (
-              <button
-                type="button"
-                onClick={() => setStep((s) => s - 1)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-[#202737] text-sm font-medium"
-              >
-                <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
-                <span>{t('onboarding.back')}</span>
-              </button>
-            ) : (
-              <div />
-            )}
-
-            {step < 6 ? (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={handleNext}
-                className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-[#FF5277] text-white text-sm font-semibold hover:bg-[#FF5277]/90 disabled:opacity-50"
-              >
-                <span>{saving ? t('common.loading') : t('onboarding.next')}</span>
-                <ChevronRight className="w-4 h-4 rtl:rotate-180" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={saving}
-                onClick={handleFinish}
-                className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-[#35C98A] text-[#0D1018] text-sm font-bold hover:bg-[#35C98A]/90 disabled:opacity-50"
-              >
-                <span>{saving ? t('common.loading') : t('onboarding.finish')}</span>
-              </button>
-            )}
           </div>
-        </div>
+
+          <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <button
+              type="button"
+              disabled={saving || photoUploading}
+              onClick={handleSkip}
+              className="flex-1 py-3 px-4 rounded-xl bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-900 dark:text-white text-sm font-semibold transition-colors disabled:opacity-50"
+            >
+              {isFa ? 'رد کردن و ورود' : 'Skip for now'}
+            </button>
+            <button
+              type="submit"
+              disabled={saving || photoUploading}
+              className="flex-1 py-3 px-4 rounded-xl bg-[#FF305C] hover:bg-[#e11d48] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+            >
+              {saving ? (
+                <span>{t('common.loading')}</span>
+              ) : (
+                <>
+                  <Check className="w-4 h-4" />
+                  <span>{isFa ? 'ذخیره و شروع' : 'Save & Start'}</span>
+                  <ArrowRight className="w-4 h-4 rtl:rotate-180" />
+                </>
+              )}
+            </button>
+          </div>
+        </form>
       </main>
     </div>
   );

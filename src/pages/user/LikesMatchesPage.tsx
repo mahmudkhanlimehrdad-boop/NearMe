@@ -244,49 +244,41 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
   const requestsTotal = incomingReqs.length + outgoingReqs.length;
   const likesTotal = received.length + sent.length;
 
+  const tabs: Array<{ key: MainTab; label: string; count: number }> = [
+    { key: 'matches', label: t('likes.matchesTab'), count: matches.length },
+    { key: 'requests', label: t('likes.requestsTab'), count: requestsTotal },
+    { key: 'likes', label: t('nav.likes'), count: likesTotal },
+    { key: 'saved', label: t('likes.savedTab'), count: savedProfiles.length },
+  ];
+
   return (
     <AppShell>
-      <div className="max-w-5xl w-full min-w-0 mx-auto px-4 sm:px-6 py-6 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold">{t('likes.title')}</h1>
+      <div className="max-w-[780px] w-full min-w-0 mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        <div className="space-y-4">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-900 dark:text-white">
+            {t('likes.title')}
+          </h1>
 
-          <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto rounded-xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-1 gap-1">
-            <button
-              type="button"
-              onClick={() => setTab('matches')}
-              className={`min-w-0 px-2.5 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs leading-snug font-medium transition-colors text-center sm:whitespace-nowrap ${
-                tab === 'matches' ? 'bg-[#FF5277] text-white' : 'text-slate-600 dark:text-[#A7AFBF]'
-              }`}
-            >
-              {t('likes.matchesTab')} ({matches.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('requests')}
-              className={`min-w-0 px-2.5 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs leading-snug font-medium transition-colors text-center sm:whitespace-nowrap ${
-                tab === 'requests' ? 'bg-[#9B7BFF] text-white' : 'text-slate-600 dark:text-[#A7AFBF]'
-              }`}
-            >
-              {t('likes.requestsTab')} ({requestsTotal})
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('likes')}
-              className={`min-w-0 px-2.5 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs leading-snug font-medium transition-colors text-center sm:whitespace-nowrap ${
-                tab === 'likes' ? 'bg-[#FF5277] text-white' : 'text-slate-600 dark:text-[#A7AFBF]'
-              }`}
-            >
-              {t('nav.likes')} ({likesTotal})
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('saved')}
-              className={`min-w-0 px-2.5 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs leading-snug font-medium transition-colors text-center sm:whitespace-nowrap ${
-                tab === 'saved' ? 'bg-[#FF5277] text-white' : 'text-slate-600 dark:text-[#A7AFBF]'
-              }`}
-            >
-              {t('likes.savedTab')} ({savedProfiles.length})
-            </button>
+          {/* Instagram-style Underline Tabs */}
+          <div className="flex items-center border-b border-zinc-200 dark:border-zinc-800 overflow-x-auto no-scrollbar">
+            {tabs.map((item) => {
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setTab(item.key)}
+                  className={`flex-1 sm:flex-none px-3 sm:px-5 py-3 text-xs sm:text-sm font-semibold whitespace-nowrap border-b-2 transition-colors flex items-center justify-center gap-1.5 ${
+                    active
+                      ? 'border-zinc-900 dark:border-white text-zinc-900 dark:text-white'
+                      : 'border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  <span className="tabular-nums text-[11px] opacity-70">{item.count}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -294,17 +286,17 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
           <div className="fixed bottom-20 md:bottom-6 inset-x-4 z-40 max-w-md mx-auto pointer-events-none">
             <div
               role={errorMsg ? 'alert' : 'status'}
-              className={`pointer-events-auto flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs text-white shadow-2xl border backdrop-blur-md ${
+              className={`pointer-events-auto flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-xs text-white shadow-xl border ${
                 errorMsg
-                  ? 'bg-[#2C151B]/95 border-[#F05265]/40'
-                  : 'bg-[#171C28]/95 border-white/15'
+                  ? 'bg-zinc-950 border-rose-500/40'
+                  : 'bg-zinc-900 dark:bg-zinc-800 border-white/10'
               }`}
             >
               <span className="flex items-center gap-2 min-w-0">
                 {errorMsg ? (
-                  <AlertCircle className="w-4 h-4 text-[#F05265] shrink-0" />
+                  <AlertCircle className="w-4 h-4 text-[#FF305C] shrink-0" />
                 ) : (
-                  <CheckCircle2 className="w-4 h-4 text-[#35C98A] shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                 )}
                 <span className="break-words">{errorMsg || toastMsg}</span>
               </span>
@@ -324,59 +316,77 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
         )}
 
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-44 rounded-2xl bg-white dark:bg-[#171C28] animate-pulse" />
+          <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="py-4 flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-full bg-zinc-100 dark:bg-zinc-900 animate-pulse shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-3.5 w-36 rounded bg-zinc-100 dark:bg-zinc-900 animate-pulse" />
+                  <div className="h-3 w-24 rounded bg-zinc-100 dark:bg-zinc-900 animate-pulse" />
+                </div>
+              </div>
             ))}
           </div>
         ) : tab === 'matches' ? (
           matches.length === 0 ? (
-            <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 sm:p-10 text-center space-y-3">
-              <Heart className="w-10 h-10 text-[#FF5277] mx-auto" />
-              <h2 className="font-display text-xl font-bold">{t('likes.emptyMatches')}</h2>
-              <p className="text-sm text-slate-600 dark:text-[#A7AFBF] max-w-md mx-auto">
+            <div className="py-16 text-center space-y-3">
+              <div className="w-16 h-16 rounded-full border-2 border-zinc-900 dark:border-white mx-auto flex items-center justify-center">
+                <Heart className="w-7 h-7 text-zinc-900 dark:text-white" />
+              </div>
+              <h2 className="font-display text-lg font-bold text-zinc-900 dark:text-white">
+                {t('likes.emptyMatches')}
+              </h2>
+              <p className="text-sm text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto">
                 {t('likes.emptyMatchesDesc')}
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {matches.map(({ match, profile: peer }) => (
                 <div
                   key={match.matchId}
-                  className="rounded-2xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-4 flex flex-col justify-between gap-4"
+                  className="py-3.5 flex items-center justify-between gap-3"
                 >
-                  <Link to={`/profile/${peer.uid}`} className="flex items-center gap-3.5">
-                    <div className="w-16 h-16 rounded-2xl bg-[#202737] overflow-hidden flex items-center justify-center shrink-0">
-                      {peer.mainPhotoUrl ? (
-                        <img
-                          src={peer.mainPhotoUrl}
-                          alt={peer.displayName}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <User className="w-6 h-6 text-[#A7AFBF]" />
-                      )}
+                  <Link to={`/profile/${peer.uid}`} className="flex items-center gap-3.5 min-w-0">
+                    <div
+                      className={`p-[2px] rounded-full shrink-0 ${
+                        peer.isOnline ? 'nm-story-ring' : ''
+                      }`}
+                    >
+                      <div className="w-12 h-12 rounded-full bg-zinc-100 dark:bg-zinc-900 border-2 border-white dark:border-black overflow-hidden flex items-center justify-center">
+                        {peer.mainPhotoUrl ? (
+                          <img
+                            src={peer.mainPhotoUrl}
+                            alt={peer.displayName}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <User className="w-5 h-5 text-zinc-400" />
+                        )}
+                      </div>
                     </div>
                     <div className="min-w-0">
-                      <h3 className="font-display font-bold truncate">
+                      <h3 className="font-semibold text-sm text-zinc-900 dark:text-white truncate">
                         {peer.displayName}, {peer.age}
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-[#A7AFBF] truncate">
-                        {peer.city}, {peer.country}
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                        {[peer.city, peer.country].filter(Boolean).join(', ')}
                       </p>
                     </div>
                   </Link>
-                  <div className="flex gap-2">
+
+                  <div className="flex items-center gap-2 shrink-0">
                     <Link
                       to={`/messages/${match.matchId}`}
-                      className="flex-1 py-2.5 px-3 rounded-xl bg-[#FF5277] text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                      className="px-3.5 py-2 rounded-lg bg-[#FF305C] hover:bg-[#FF305C]/90 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
-                      <span>{t('likes.startChat')}</span>
+                      <span className="hidden sm:inline">{t('likes.startChat')}</span>
                     </Link>
                     <Link
                       to={`/profile/${peer.uid}`}
-                      className="py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-[#202737] text-xs font-medium"
+                      className="px-3 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-900 dark:text-white text-xs font-semibold transition-colors"
                     >
                       {t('nearby.viewProfile')}
                     </Link>
@@ -386,69 +396,65 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
             </div>
           )
         ) : tab === 'requests' ? (
-          <div className="space-y-6">
+          <div className="space-y-8">
             {/* Incoming Friend Requests */}
             <section className="space-y-3">
-              <h2 className="font-display text-base sm:text-lg font-bold flex items-center gap-2">
-                <UserPlus className="w-4 h-4 text-[#9B7BFF]" />
+              <h2 className="font-display text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+                <UserPlus className="w-4 h-4 text-[#FF305C]" />
                 <span>
                   {t('likes.incomingRequestsTitle')} ({incomingReqs.length})
                 </span>
               </h2>
               {incomingReqs.length === 0 ? (
-                <div className="rounded-2xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 text-center text-sm text-slate-500 dark:text-[#A7AFBF]">
+                <p className="py-6 text-center text-sm text-zinc-500 dark:text-zinc-400 border-t border-b border-zinc-200 dark:border-zinc-800">
                   {t('likes.emptyIncomingRequests')}
-                </div>
+                </p>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div className="divide-y divide-zinc-200 dark:divide-zinc-800 border-t border-b border-zinc-200 dark:border-zinc-800">
                   {incomingReqs.map(({ request, profile: peer }) => (
                     <div
                       key={request.requestId}
-                      className="rounded-2xl bg-white dark:bg-[#171C28] border border-[#9B7BFF]/30 p-4 flex flex-col justify-between gap-4"
+                      className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
-                      <div className="space-y-3">
-                        <Link to={`/profile/${peer.uid}`} className="flex items-center gap-3">
-                          <div className="w-14 h-14 rounded-2xl bg-[#202737] overflow-hidden flex items-center justify-center shrink-0">
-                            {peer.mainPhotoUrl ? (
-                              <img
-                                src={peer.mainPhotoUrl}
-                                alt={peer.displayName}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <User className="w-6 h-6 text-[#A7AFBF]" />
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="font-display font-bold truncate">
-                              {peer.displayName}, {peer.age}
-                            </p>
-                            <p className="text-xs text-slate-500 dark:text-[#A7AFBF] truncate">
-                              {peer.city}, {peer.country}
-                            </p>
-                          </div>
-                        </Link>
-                        {request.introMessage && (
-                          <div className="rounded-xl bg-slate-50 dark:bg-[#202737] p-3 text-xs text-slate-700 dark:text-white/90 leading-relaxed">
-                            “{request.introMessage}”
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2">
+                      <Link to={`/profile/${peer.uid}`} className="flex items-center gap-3.5 min-w-0">
+                        <div className="w-12 h-12 rounded-full bg-zinc-100 dark:bg-zinc-900 overflow-hidden flex items-center justify-center shrink-0">
+                          {peer.mainPhotoUrl ? (
+                            <img
+                              src={peer.mainPhotoUrl}
+                              alt={peer.displayName}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <User className="w-5 h-5 text-zinc-400" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-semibold text-sm text-zinc-900 dark:text-white truncate">
+                            {peer.displayName}, {peer.age}
+                          </p>
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                            {request.introMessage
+                              ? `“${request.introMessage}”`
+                              : [peer.city, peer.country].filter(Boolean).join(', ')}
+                          </p>
+                        </div>
+                      </Link>
+                      <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
                           disabled={actingUid === peer.uid}
                           onClick={() => handleAcceptRequest(peer, true)}
-                          className="flex-1 py-2.5 px-3 rounded-xl bg-[#35C98A] text-[#0D1018] text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
+                          className="flex-1 sm:flex-none px-4 py-2 rounded-lg bg-[#FF305C] hover:bg-[#FF305C]/90 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 transition-colors"
                         >
-                          <UserCheck className="w-4 h-4" />
+                          <UserCheck className="w-3.5 h-3.5" />
                           <span>{t('card.acceptFriendBtn')}</span>
                         </button>
                         <button
                           type="button"
                           disabled={actingUid === peer.uid}
                           onClick={() => handleDeclineRequest(peer.uid)}
-                          className="py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-[#202737] text-slate-600 dark:text-[#A7AFBF] hover:text-[#F05265] text-xs font-medium"
+                          className="px-3 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:text-[#FF305C] text-xs font-semibold transition-colors"
                           aria-label={t('likes.declineRequest')}
                         >
                           <X className="w-4 h-4" />
@@ -462,40 +468,41 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
 
             {/* Outgoing Friend Requests */}
             <section className="space-y-3">
-              <h2 className="font-display text-base sm:text-lg font-bold flex items-center gap-2">
-                <Check className="w-4 h-4 text-[#A7AFBF]" />
+              <h2 className="font-display text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+                <Check className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
                 <span>
                   {t('likes.outgoingRequestsTitle')} ({outgoingReqs.length})
                 </span>
               </h2>
               {outgoingReqs.length === 0 ? (
-                <div className="rounded-2xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 text-center text-sm text-slate-500 dark:text-[#A7AFBF]">
+                <p className="py-6 text-center text-sm text-zinc-500 dark:text-zinc-400 border-t border-b border-zinc-200 dark:border-zinc-800">
                   {t('likes.emptyOutgoingRequests')}
-                </div>
+                </p>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="divide-y divide-zinc-200 dark:divide-zinc-800 border-t border-b border-zinc-200 dark:border-zinc-800">
                   {outgoingReqs.map(({ request, profile: peer }) => (
                     <div
                       key={request.requestId}
-                      className="rounded-2xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-4 flex items-center justify-between gap-3"
+                      className="py-3.5 flex items-center justify-between gap-3"
                     >
-                      <Link to={`/profile/${peer.uid}`} className="flex items-center gap-3 min-w-0">
-                        <div className="w-12 h-12 rounded-xl bg-[#202737] overflow-hidden flex items-center justify-center shrink-0">
+                      <Link to={`/profile/${peer.uid}`} className="flex items-center gap-3.5 min-w-0">
+                        <div className="w-12 h-12 rounded-full bg-zinc-100 dark:bg-zinc-900 overflow-hidden flex items-center justify-center shrink-0">
                           {peer.mainPhotoUrl ? (
                             <img
                               src={peer.mainPhotoUrl}
                               alt={peer.displayName}
+                              referrerPolicy="no-referrer"
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <User className="w-5 h-5 text-[#A7AFBF]" />
+                            <User className="w-5 h-5 text-zinc-400" />
                           )}
                         </div>
                         <div className="min-w-0">
-                          <p className="font-semibold text-sm truncate">
+                          <p className="font-semibold text-sm text-zinc-900 dark:text-white truncate">
                             {peer.displayName}, {peer.age}
                           </p>
-                          <p className="text-xs text-slate-500 dark:text-[#A7AFBF] truncate">
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
                             {request.introMessage || peer.city}
                           </p>
                         </div>
@@ -504,7 +511,7 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
                         type="button"
                         disabled={actingUid === peer.uid}
                         onClick={() => handleCancelOutgoing(peer.uid)}
-                        className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#202737] text-xs font-medium text-slate-600 dark:text-[#A7AFBF] hover:text-[#F05265] shrink-0"
+                        className="px-3.5 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-900 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:text-[#FF305C] shrink-0 transition-colors"
                       >
                         {t('common.cancel')}
                       </button>
@@ -515,15 +522,15 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
             </section>
           </div>
         ) : tab === 'likes' ? (
-          <div className="space-y-4">
-            <div className="inline-flex rounded-xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-1 gap-1">
+          <div className="space-y-5">
+            <div className="inline-flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setLikesSubTab('received')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   likesSubTab === 'received'
-                    ? 'bg-[#FF5277] text-white'
-                    : 'text-slate-600 dark:text-[#A7AFBF]'
+                    ? 'bg-zinc-900 dark:bg-white text-white dark:text-black'
+                    : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400'
                 }`}
               >
                 {t('likes.receivedTab')} ({received.length})
@@ -531,10 +538,10 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
               <button
                 type="button"
                 onClick={() => setLikesSubTab('sent')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   likesSubTab === 'sent'
-                    ? 'bg-[#FF5277] text-white'
-                    : 'text-slate-600 dark:text-[#A7AFBF]'
+                    ? 'bg-zinc-900 dark:bg-white text-white dark:text-black'
+                    : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400'
                 }`}
               >
                 {t('likes.sentTab')} ({sent.length})
@@ -543,47 +550,52 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
 
             {likesSubTab === 'received' ? (
               !isVip ? (
-                <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-amber-500/30 p-8 text-center space-y-4">
-                  <Crown className="w-10 h-10 text-amber-400 mx-auto" />
-                  <h2 className="font-display text-xl font-bold">{t('likes.vipUnlockTitle')}</h2>
-                  <p className="text-sm text-slate-600 dark:text-[#A7AFBF] max-w-md mx-auto">
+                <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-8 sm:p-10 text-center space-y-4">
+                  <div className="w-14 h-14 rounded-full bg-amber-500/10 mx-auto flex items-center justify-center">
+                    <Crown className="w-7 h-7 text-amber-500" />
+                  </div>
+                  <h2 className="font-display text-xl font-bold text-zinc-900 dark:text-white">
+                    {t('likes.vipUnlockTitle')}
+                  </h2>
+                  <p className="text-sm text-zinc-500 dark:text-zinc-400 max-w-md mx-auto">
                     {t('likes.vipUnlockDesc')} ({received.length})
                   </p>
                   <Link
                     to="/subscription"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF5277] text-white text-xs font-semibold"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF305C] hover:bg-[#FF305C]/90 text-white text-xs sm:text-sm font-semibold transition-colors"
                   >
                     {t('likes.upgradeVip')}
                   </Link>
                 </div>
               ) : received.length === 0 ? (
-                <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-10 text-center text-sm text-slate-500 dark:text-[#A7AFBF]">
+                <p className="py-14 text-center text-sm text-zinc-500 dark:text-zinc-400">
                   {t('likes.emptyLikes')}
-                </div>
+                </p>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
                   {received.map(({ like, profile: peer }) => (
                     <div
                       key={like.likeId}
-                      className="rounded-2xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-4 space-y-4"
+                      className="py-3.5 flex items-center justify-between gap-3"
                     >
-                      <Link to={`/profile/${peer.uid}`} className="flex items-center gap-3">
-                        <div className="w-14 h-14 rounded-2xl bg-[#202737] overflow-hidden flex items-center justify-center shrink-0">
+                      <Link to={`/profile/${peer.uid}`} className="flex items-center gap-3.5 min-w-0">
+                        <div className="w-12 h-12 rounded-full bg-zinc-100 dark:bg-zinc-900 overflow-hidden flex items-center justify-center shrink-0">
                           {peer.mainPhotoUrl ? (
                             <img
                               src={peer.mainPhotoUrl}
                               alt={peer.displayName}
+                              referrerPolicy="no-referrer"
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <User className="w-6 h-6 text-[#A7AFBF]" />
+                            <User className="w-5 h-5 text-zinc-400" />
                           )}
                         </div>
                         <div className="min-w-0">
-                          <p className="font-display font-bold truncate">
+                          <p className="font-semibold text-sm text-zinc-900 dark:text-white truncate">
                             {peer.displayName}, {peer.age}
                           </p>
-                          <p className="text-xs text-[#9B7BFF] flex items-center gap-1">
+                          <p className="text-xs text-[#FF305C] flex items-center gap-1">
                             {like.type === 'superlike' && <Sparkles className="w-3 h-3" />}
                             <span>
                               {like.type === 'superlike' ? t('nearby.superlike') : t('nearby.like')}
@@ -595,7 +607,7 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
                         type="button"
                         disabled={actingUid === peer.uid}
                         onClick={() => handleLikeBack(peer)}
-                        className="w-full py-2 rounded-xl bg-[#FF5277] text-white text-xs font-semibold disabled:opacity-50"
+                        className="px-4 py-2 rounded-lg bg-[#FF305C] hover:bg-[#FF305C]/90 text-white text-xs font-semibold disabled:opacity-50 shrink-0 transition-colors"
                       >
                         {t('nearby.like')}
                       </button>
@@ -604,33 +616,34 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
                 </div>
               )
             ) : sent.length === 0 ? (
-              <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-10 text-center text-sm text-slate-500 dark:text-[#A7AFBF]">
+              <p className="py-14 text-center text-sm text-zinc-500 dark:text-zinc-400">
                 {t('likes.emptyLikes')}
-              </div>
+              </p>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
                 {sent.map(({ like, profile: peer }) => (
                   <div
                     key={like.likeId}
-                    className="rounded-2xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-4 flex items-center justify-between gap-3"
+                    className="py-3.5 flex items-center justify-between gap-3"
                   >
-                    <Link to={`/profile/${peer.uid}`} className="flex items-center gap-3 min-w-0">
-                      <div className="w-12 h-12 rounded-xl bg-[#202737] overflow-hidden flex items-center justify-center shrink-0">
+                    <Link to={`/profile/${peer.uid}`} className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-12 h-12 rounded-full bg-zinc-100 dark:bg-zinc-900 overflow-hidden flex items-center justify-center shrink-0">
                         {peer.mainPhotoUrl ? (
                           <img
                             src={peer.mainPhotoUrl}
                             alt={peer.displayName}
+                            referrerPolicy="no-referrer"
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <User className="w-5 h-5 text-[#A7AFBF]" />
+                          <User className="w-5 h-5 text-zinc-400" />
                         )}
                       </div>
                       <div className="min-w-0">
-                        <p className="font-semibold text-sm truncate">
+                        <p className="font-semibold text-sm text-zinc-900 dark:text-white truncate">
                           {peer.displayName}, {peer.age}
                         </p>
-                        <p className="text-xs text-slate-500 dark:text-[#A7AFBF] truncate">
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
                           {peer.city}
                         </p>
                       </div>
@@ -638,7 +651,7 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
                     <button
                       type="button"
                       onClick={() => handleUndo(peer.uid)}
-                      className="p-2 rounded-xl bg-slate-100 dark:bg-[#202737] text-slate-600 dark:text-[#A7AFBF] hover:text-[#F05265]"
+                      className="p-2.5 rounded-lg bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:text-[#FF305C] transition-colors shrink-0"
                       aria-label="Undo Like"
                     >
                       <RotateCcw className="w-4 h-4" />
@@ -649,79 +662,76 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
             )}
           </div>
         ) : savedProfiles.length === 0 ? (
-          <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 sm:p-10 text-center space-y-3">
-            <Bookmark className="w-10 h-10 text-[#9B7BFF] mx-auto" />
-            <h2 className="font-display text-xl font-bold">{t('likes.emptySaved')}</h2>
-            <p className="text-sm text-slate-600 dark:text-[#A7AFBF] max-w-md mx-auto">
+          <div className="py-16 text-center space-y-3">
+            <div className="w-16 h-16 rounded-full border-2 border-zinc-900 dark:border-white mx-auto flex items-center justify-center">
+              <Bookmark className="w-7 h-7 text-zinc-900 dark:text-white" />
+            </div>
+            <h2 className="font-display text-lg font-bold text-zinc-900 dark:text-white">
+              {t('likes.emptySaved')}
+            </h2>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto">
               {t('likes.emptySavedDesc')}
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {savedProfiles.map(({ save, profile: peer }) => {
               const matched = matches.find((m) => m.profile.uid === peer.uid);
               return (
                 <div
                   key={save.saveId}
-                  className="rounded-2xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-4 flex flex-col justify-between gap-4"
+                  className="py-3.5 flex items-center justify-between gap-3"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <Link to={`/profile/${peer.uid}`} className="flex items-center gap-3 min-w-0">
-                      <div className="w-14 h-14 rounded-2xl bg-[#202737] overflow-hidden flex items-center justify-center shrink-0">
-                        {peer.mainPhotoUrl ? (
-                          <img
-                            src={peer.mainPhotoUrl}
-                            alt={peer.displayName}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <User className="w-6 h-6 text-[#A7AFBF]" />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-display font-bold truncate">
-                          {peer.displayName}, {peer.age}
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-[#A7AFBF] truncate">
-                          {peer.city}, {peer.country}
-                        </p>
-                      </div>
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveSaved(peer.uid)}
-                      aria-label={t('photos.delete')}
-                      className="p-2 rounded-xl text-slate-400 hover:text-[#F05265]"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+                  <Link to={`/profile/${peer.uid}`} className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-12 h-12 rounded-full bg-zinc-100 dark:bg-zinc-900 overflow-hidden flex items-center justify-center shrink-0">
+                      {peer.mainPhotoUrl ? (
+                        <img
+                          src={peer.mainPhotoUrl}
+                          alt={peer.displayName}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <User className="w-5 h-5 text-zinc-400" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm text-zinc-900 dark:text-white truncate">
+                        {peer.displayName}, {peer.age}
+                      </p>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                        {[peer.city, peer.country].filter(Boolean).join(', ')}
+                      </p>
+                    </div>
+                  </Link>
 
-                  <div className="flex gap-2">
+                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                     {matched ? (
                       <Link
                         to={`/messages/${matched.match.matchId}`}
-                        className="flex-1 py-2.5 px-3 rounded-xl bg-[#FF5277] text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                        className="px-3.5 py-2 rounded-lg bg-[#FF305C] hover:bg-[#FF305C]/90 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
-                        <span>{t('card.openChatBtn')}</span>
+                        <span className="hidden sm:inline">{t('card.openChatBtn')}</span>
                       </Link>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setIcebreakerTarget(peer)}
-                        className="flex-1 py-2.5 px-3 rounded-xl bg-[#FF5277] text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                        className="px-3.5 py-2 rounded-lg bg-[#FF305C] hover:bg-[#FF305C]/90 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
-                        <span>{t('card.sendMessageBtn')}</span>
+                        <span className="hidden sm:inline">{t('card.sendMessageBtn')}</span>
                       </button>
                     )}
-                    <Link
-                      to={`/profile/${peer.uid}`}
-                      className="py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-[#202737] text-xs font-medium"
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveSaved(peer.uid)}
+                      aria-label={t('photos.delete')}
+                      className="p-2 rounded-lg text-zinc-400 hover:text-[#FF305C] transition-colors"
                     >
-                      {t('nearby.viewProfile')}
-                    </Link>
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               );

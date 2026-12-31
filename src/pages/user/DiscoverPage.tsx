@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
+  BadgeCheck,
   Bookmark,
   CheckCircle2,
   LayoutGrid,
@@ -9,6 +10,7 @@ import {
   Rows3,
   Search,
   SlidersHorizontal,
+  User,
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +18,7 @@ import type { NearbyCandidate, PreferredGender, UserProfile } from '../../types/
 import { useApp } from '../../contexts/AppContext';
 import { AppShell } from '../../components/AppShell';
 import { ProfileCard } from '../../components/ProfileCard';
+import { StoriesStrip } from '../../components/StoriesStrip';
 import { IcebreakerModal } from '../../components/IcebreakerModal';
 import { GlobalDiscoverFilters, searchGlobalProfiles } from '../../services/discoveryService';
 import {
@@ -36,7 +39,7 @@ export const DiscoverPage: React.FC = () => {
   const navigate = useNavigate();
   const { profile, preferences, setMatchCelebration } = useApp();
 
-  const [viewMode, setViewMode] = useState<'grid' | 'cards'>('grid');
+  const [viewMode, setViewMode] = useState<'grid' | 'feed'>('grid');
   const [showFilters, setShowFilters] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -72,14 +75,17 @@ export const DiscoverPage: React.FC = () => {
     }, 3500);
   }, []);
 
-  const showError = useCallback((msg?: string) => {
-    const resolved = msg || t('errors.actionFailed');
-    setFeedbackToast('');
-    setErrorToast(resolved);
-    window.setTimeout(() => {
-      setErrorToast((curr) => (curr === resolved ? '' : curr));
-    }, 4500);
-  }, [t]);
+  const showError = useCallback(
+    (msg?: string) => {
+      const resolved = msg || t('errors.actionFailed');
+      setFeedbackToast('');
+      setErrorToast(resolved);
+      window.setTimeout(() => {
+        setErrorToast((curr) => (curr === resolved ? '' : curr));
+      }, 4500);
+    },
+    [t]
+  );
 
   const loadProfiles = useCallback(
     async (activeFilters: GlobalDiscoverFilters) => {
@@ -168,9 +174,6 @@ export const DiscoverPage: React.FC = () => {
               }
             : prev
         );
-        if (viewMode === 'cards' && !res.matched) {
-          setResults((prev) => prev.filter((r) => r.profile.uid !== item.profile.uid));
-        }
       }
 
       if (res.matched && res.matchId) {
@@ -194,15 +197,17 @@ export const DiscoverPage: React.FC = () => {
   const handleUndoPass = () => {
     if (!lastPassed || !profile) return;
     const restored = lastPassed;
-    setResults((prev) => {
-      if (prev.some((p) => p.profile.uid === restored.profile.uid)) return prev;
-      return [restored, ...prev];
-    });
+    setResults((prev) =>
+      prev.some((p) => p.profile.uid === restored.profile.uid) ? prev : [restored, ...prev]
+    );
     setLastPassed(null);
     void undoLike(profile.uid, restored.profile.uid).catch(() => {});
   };
 
-  const handleFriendRequest = async (target: UserProfile, introMessage?: string): Promise<boolean> => {
+  const handleFriendRequest = async (
+    target: UserProfile,
+    introMessage?: string
+  ): Promise<boolean> => {
     if (!profile) return false;
     setActingUid(target.uid);
     try {
@@ -301,9 +306,12 @@ export const DiscoverPage: React.FC = () => {
 
   return (
     <AppShell>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold">{t('discover.title')}</h1>
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
+        {/* Explore Header & Search */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h1 className="font-display text-2xl font-extrabold tracking-tight">
+            {t('discover.title')}
+          </h1>
 
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -317,35 +325,37 @@ export const DiscoverPage: React.FC = () => {
                 void loadProfiles(next);
               }}
               aria-label={t('discover.sortLabel')}
-              className="px-3 py-2 rounded-xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 text-xs font-medium"
+              className="px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs font-medium text-zinc-900 dark:text-white"
             >
               <option value="relevance">{t('discover.sortRelevance')}</option>
               <option value="active">{t('discover.sortActive')}</option>
               <option value="distance">{t('discover.sortDistance')}</option>
             </select>
 
-            <div className="inline-flex rounded-xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-1">
+            <div className="inline-flex rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-0.5">
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
-                className={`p-1.5 rounded-lg text-xs ${
+                className={`p-1.5 rounded-lg transition-colors ${
                   viewMode === 'grid'
-                    ? 'bg-[#FF5277] text-white'
-                    : 'text-slate-600 dark:text-[#A7AFBF]'
+                    ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-sm'
+                    : 'text-zinc-500 dark:text-zinc-400'
                 }`}
                 aria-label={t('discover.gridView')}
+                title={t('discover.gridView')}
               >
                 <LayoutGrid className="w-4 h-4" />
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode('cards')}
-                className={`p-1.5 rounded-lg text-xs ${
-                  viewMode === 'cards'
-                    ? 'bg-[#FF5277] text-white'
-                    : 'text-slate-600 dark:text-[#A7AFBF]'
+                onClick={() => setViewMode('feed')}
+                className={`p-1.5 rounded-lg transition-colors ${
+                  viewMode === 'feed'
+                    ? 'bg-white dark:bg-zinc-800 text-zinc-950 dark:text-white shadow-sm'
+                    : 'text-zinc-500 dark:text-zinc-400'
                 }`}
                 aria-label={t('discover.cardsView')}
+                title={t('discover.cardsView')}
               >
                 <Rows3 className="w-4 h-4" />
               </button>
@@ -354,7 +364,11 @@ export const DiscoverPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowFilters((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#202737] text-white text-xs font-medium whitespace-nowrap"
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
+                showFilters
+                  ? 'bg-[#FF305C] text-white'
+                  : 'bg-zinc-950 dark:bg-white text-white dark:text-zinc-950'
+              }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>{t('discover.filters')}</span>
@@ -362,22 +376,25 @@ export const DiscoverPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Quick Search & Shortcut Chips */}
-        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+        {/* Instagram-Style Stories Strip */}
+        {!loading && displayedResults.length > 0 && <StoriesStrip items={displayedResults} />}
+
+        {/* Search & Quick Filter Bar */}
+        <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               void loadProfiles(filters);
             }}
-            className="flex-1 flex items-center gap-2 rounded-2xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 px-3.5 py-2"
+            className="flex-1 flex items-center gap-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-transparent focus-within:border-zinc-300 dark:focus-within:border-zinc-700 px-3.5 py-2 transition-colors"
           >
-            <Search className="w-4 h-4 text-[#A7AFBF] shrink-0" />
+            <Search className="w-4 h-4 text-zinc-400 shrink-0" />
             <input
               type="text"
               value={filters.queryText || ''}
               onChange={(e) => setFilters({ ...filters, queryText: e.target.value })}
               placeholder={t('discover.searchPlaceholder')}
-              className="flex-1 min-w-0 bg-transparent text-sm focus:outline-none"
+              className="flex-1 min-w-0 bg-transparent text-sm text-zinc-950 dark:text-white placeholder:text-zinc-400 focus:outline-none"
             />
             {filters.queryText && (
               <button
@@ -388,20 +405,20 @@ export const DiscoverPage: React.FC = () => {
                   void loadProfiles(next);
                 }}
                 aria-label={t('common.cancel')}
-                className="p-1 text-slate-400 hover:text-white"
+                className="p-1 text-zinc-400 hover:text-zinc-900 dark:hover:text-white"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
             <button
               type="submit"
-              className="px-3 py-1.5 rounded-xl bg-[#FF5277] text-white text-xs font-semibold shrink-0"
+              className="px-3 py-1 rounded-lg bg-[#FF305C] text-white text-xs font-semibold shrink-0 hover:bg-[#e11d48] transition-colors"
             >
               {t('common.search')}
             </button>
           </form>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -411,8 +428,8 @@ export const DiscoverPage: React.FC = () => {
               }}
               className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors whitespace-nowrap ${
                 filters.onlineOnly
-                  ? 'bg-[#35C98A]/15 border-[#35C98A]/40 text-[#35C98A]'
-                  : 'bg-white dark:bg-[#171C28] border-slate-200 dark:border-white/10 text-slate-600 dark:text-[#A7AFBF]'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
               }`}
             >
               {t('discover.onlineOnly')}
@@ -422,8 +439,8 @@ export const DiscoverPage: React.FC = () => {
               onClick={() => setSavedOnly((v) => !v)}
               className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border transition-colors whitespace-nowrap ${
                 savedOnly
-                  ? 'bg-[#FF5277]/15 border-[#FF5277]/40 text-[#FF5277]'
-                  : 'bg-white dark:bg-[#171C28] border-slate-200 dark:border-white/10 text-slate-600 dark:text-[#A7AFBF]'
+                  ? 'bg-[#FF305C]/10 border-[#FF305C]/30 text-[#FF305C]'
+                  : 'bg-white dark:bg-zinc-950 border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
               }`}
             >
               <Bookmark className="w-3.5 h-3.5" />
@@ -432,22 +449,22 @@ export const DiscoverPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Floating Toast / Error / Undo Pass Banner */}
+        {/* Toast / Undo Banner */}
         {(errorToast || feedbackToast || lastPassed) && (
           <div className="fixed bottom-20 md:bottom-6 inset-x-4 z-40 max-w-md mx-auto pointer-events-none">
             <div
               role={errorToast ? 'alert' : 'status'}
               className={`pointer-events-auto flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs text-white shadow-2xl border backdrop-blur-md ${
                 errorToast
-                  ? 'bg-[#2C151B]/95 border-[#F05265]/40'
-                  : 'bg-[#171C28]/95 border-white/15'
+                  ? 'bg-rose-950/95 border-rose-500/40'
+                  : 'bg-zinc-900/95 border-white/10'
               }`}
             >
               <span className="flex items-center gap-2 min-w-0">
                 {errorToast ? (
-                  <AlertCircle className="w-4 h-4 text-[#F05265] shrink-0" />
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
                 ) : (
-                  <CheckCircle2 className="w-4 h-4 text-[#35C98A] shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                 )}
                 <span className="break-words">
                   {errorToast ||
@@ -487,11 +504,11 @@ export const DiscoverPage: React.FC = () => {
         {showFilters && (
           <form
             onSubmit={handleApply}
-            className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-5 space-y-4"
+            className="rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-5 space-y-4"
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label className="block text-xs font-medium mb-1 text-slate-600 dark:text-[#A7AFBF]">
+                <label className="block text-xs font-medium mb-1 text-zinc-500 dark:text-zinc-400">
                   {t('common.gender')}
                 </label>
                 <select
@@ -499,7 +516,7 @@ export const DiscoverPage: React.FC = () => {
                   onChange={(e) =>
                     setFilters({ ...filters, gender: e.target.value as PreferredGender })
                   }
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm"
                 >
                   <option value="everyone">{t('common.genders.everyone')}</option>
                   <option value="woman">{t('common.genders.woman')}</option>
@@ -509,7 +526,7 @@ export const DiscoverPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-medium mb-1 text-slate-600 dark:text-[#A7AFBF]">
+                <label className="block text-xs font-medium mb-1 text-zinc-500 dark:text-zinc-400">
                   {t('discover.minAge')} – {t('discover.maxAge')}
                 </label>
                 <div className="flex items-center gap-2">
@@ -521,7 +538,7 @@ export const DiscoverPage: React.FC = () => {
                     onChange={(e) =>
                       setFilters({ ...filters, minAge: Math.max(18, Number(e.target.value)) })
                     }
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm tabular-nums"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm tabular-nums"
                   />
                   <input
                     type="number"
@@ -531,43 +548,43 @@ export const DiscoverPage: React.FC = () => {
                     onChange={(e) =>
                       setFilters({ ...filters, maxAge: Math.max(18, Number(e.target.value)) })
                     }
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm tabular-nums"
+                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm tabular-nums"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium mb-1 text-slate-600 dark:text-[#A7AFBF]">
+                <label className="block text-xs font-medium mb-1 text-zinc-500 dark:text-zinc-400">
                   {t('common.country')}
                 </label>
                 <input
                   type="text"
                   value={filters.country}
                   onChange={(e) => setFilters({ ...filters, country: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium mb-1 text-slate-600 dark:text-[#A7AFBF]">
+                <label className="block text-xs font-medium mb-1 text-zinc-500 dark:text-zinc-400">
                   {t('common.city')}
                 </label>
                 <input
                   type="text"
                   value={filters.city}
                   onChange={(e) => setFilters({ ...filters, city: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium mb-1 text-slate-600 dark:text-[#A7AFBF]">
+                <label className="block text-xs font-medium mb-1 text-zinc-500 dark:text-zinc-400">
                   {t('common.languages')}
                 </label>
                 <select
                   value={filters.language}
                   onChange={(e) => setFilters({ ...filters, language: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm"
                 >
                   <option value="">{t('common.all')}</option>
                   {SUPPORTED_PROFILE_LANGUAGES.map((l) => (
@@ -579,13 +596,13 @@ export const DiscoverPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-medium mb-1 text-slate-600 dark:text-[#A7AFBF]">
+                <label className="block text-xs font-medium mb-1 text-zinc-500 dark:text-zinc-400">
                   {t('common.interests')}
                 </label>
                 <select
                   value={filters.interest}
                   onChange={(e) => setFilters({ ...filters, interest: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm"
                 >
                   <option value="">{t('common.all')}</option>
                   {INTEREST_OPTIONS.map((i) => (
@@ -597,13 +614,13 @@ export const DiscoverPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-medium mb-1 text-slate-600 dark:text-[#A7AFBF]">
+                <label className="block text-xs font-medium mb-1 text-zinc-500 dark:text-zinc-400">
                   {t('common.relationshipGoals')}
                 </label>
                 <select
                   value={filters.relationshipGoal}
                   onChange={(e) => setFilters({ ...filters, relationshipGoal: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm"
                 >
                   <option value="">{t('common.all')}</option>
                   <option value="serious">{t('common.goals.serious')}</option>
@@ -619,7 +636,7 @@ export const DiscoverPage: React.FC = () => {
                     type="checkbox"
                     checked={filters.onlineOnly}
                     onChange={(e) => setFilters({ ...filters, onlineOnly: e.target.checked })}
-                    className="accent-[#FF5277]"
+                    className="accent-[#FF305C]"
                   />
                   <span>{t('discover.onlineOnly')}</span>
                 </label>
@@ -628,24 +645,24 @@ export const DiscoverPage: React.FC = () => {
                     type="checkbox"
                     checked={filters.verifiedOnly}
                     onChange={(e) => setFilters({ ...filters, verifiedOnly: e.target.checked })}
-                    className="accent-[#35C98A]"
+                    className="accent-[#3897F0]"
                   />
                   <span>{t('discover.verifiedOnly')}</span>
                 </label>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-white/10">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-200 dark:border-zinc-800">
               <button
                 type="button"
                 onClick={handleReset}
-                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-[#202737] text-xs font-medium"
+                className="px-4 py-2 rounded-xl bg-zinc-200 dark:bg-zinc-800 text-xs font-medium"
               >
                 {t('discover.resetFilters')}
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 rounded-xl bg-[#FF5277] text-white text-xs font-semibold"
+                className="px-5 py-2 rounded-xl bg-[#FF305C] text-white text-xs font-semibold hover:bg-[#e11d48]"
               >
                 {t('discover.applyFilters')}
               </button>
@@ -653,30 +670,74 @@ export const DiscoverPage: React.FC = () => {
           </form>
         )}
 
-        {/* Results */}
+        {/* Explore Results */}
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[1, 2, 3].map((i) => (
+          <div className="grid grid-cols-3 gap-1 sm:gap-2">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
               <div
                 key={i}
-                className="h-96 rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 animate-pulse"
+                className="aspect-square rounded-sm sm:rounded-lg bg-zinc-100 dark:bg-zinc-900 animate-pulse"
               />
             ))}
           </div>
         ) : displayedResults.length === 0 ? (
-          <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-10 text-center max-w-lg mx-auto space-y-3">
+          <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 p-10 text-center max-w-md mx-auto space-y-3">
             <h2 className="font-display text-xl font-bold">{t('discover.emptyTitle')}</h2>
-            <p className="text-sm text-slate-600 dark:text-[#A7AFBF]">{t('discover.emptyDesc')}</p>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('discover.emptyDesc')}</p>
             <button
               type="button"
               onClick={handleReset}
-              className="px-4 py-2 rounded-xl bg-[#FF5277] text-white text-xs font-semibold"
+              className="px-5 py-2.5 rounded-xl bg-[#FF305C] text-white text-xs font-semibold hover:bg-[#e11d48]"
             >
               {t('discover.resetFilters')}
             </button>
           </div>
         ) : viewMode === 'grid' ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          /* Instagram Explore 3-Column Photo Mosaic */
+          <div className="grid grid-cols-3 gap-1 sm:gap-2">
+            {displayedResults.map((item) => {
+              const { profile: p } = item;
+              const hasPhoto = Boolean(p.mainPhotoUrl) && p.mainPhotoVisibility !== 'private';
+              return (
+                <Link
+                  key={p.uid}
+                  to={`/profile/${p.uid}`}
+                  data-testid={`explore-tile-${p.uid}`}
+                  className="group relative aspect-square overflow-hidden bg-zinc-100 dark:bg-zinc-900 rounded-[4px] sm:rounded-lg block"
+                >
+                  {hasPhoto ? (
+                    <img
+                      src={p.mainPhotoUrl}
+                      alt={p.displayName}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center">
+                      <User className="w-8 h-8 text-zinc-400" />
+                    </div>
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200 flex flex-col justify-end p-2 sm:p-3 text-white">
+                    <p className="text-[11px] sm:text-xs font-bold flex items-center gap-1 truncate">
+                      <span className="truncate">
+                        {p.displayName}, <span className="tabular-nums">{p.age}</span>
+                      </span>
+                      {p.verificationStatus === 'verified' && (
+                        <BadgeCheck className="w-3.5 h-3.5 text-[#3897F0] shrink-0" />
+                      )}
+                    </p>
+                    <p className="hidden sm:block text-[11px] text-white/80 truncate tabular-nums">
+                      {p.city || p.country}
+                      {item.compatibility ? ` · ${item.compatibility.score}%` : ''}
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          /* Single-Column Instagram Post Feed */
+          <div className="max-w-[520px] mx-auto space-y-6">
             {displayedResults.map((item) => {
               const rel = getPeerRelationshipState(relationships, item.profile.uid);
               return (
@@ -698,32 +759,8 @@ export const DiscoverPage: React.FC = () => {
               );
             })}
           </div>
-        ) : (
-          <div className="max-w-md mx-auto">
-            {(() => {
-              const current = displayedResults[0];
-              const rel = getPeerRelationshipState(relationships, current.profile.uid);
-              return (
-                <ProfileCard
-                  profile={current.profile}
-                  compatibility={current.compatibility}
-                  relationship={rel}
-                  actionDisabled={actingUid === current.profile.uid}
-                  onPass={() => handleInteract(current, 'pass')}
-                  onSuperLike={() => handleInteract(current, 'superlike')}
-                  onLike={() => handleInteract(current, 'like')}
-                  onFriendRequest={() => handleFriendRequest(current.profile)}
-                  onAcceptFriendRequest={() => handleAcceptFriendRequest(current.profile)}
-                  onCancelFriendRequest={() => handleCancelFriendRequest(current.profile)}
-                  onSendMessage={() => setIcebreakerTarget(current.profile)}
-                  onToggleSave={() => handleToggleSave(current.profile)}
-                />
-              );
-            })()}
-          </div>
         )}
 
-        {/* Icebreaker / Quick Message Modal */}
         {icebreakerTarget && (
           <IcebreakerModal
             target={icebreakerTarget}

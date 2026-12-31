@@ -393,107 +393,114 @@ export const MessagesPage: React.FC = () => {
 
   return (
     <AppShell>
-      <div className="max-w-6xl mx-auto px-2.5 sm:px-6 py-3 sm:py-6">
-        {!isOnline && (
-          <div className="mb-4 p-3 rounded-xl bg-[#F2B749]/15 border border-[#F2B749]/30 text-xs text-[#F2B749]">
-            {t('messages.offlineNotice')}
+      <div className="flex flex-col h-[calc(100dvh-7rem)] md:h-[100dvh] bg-white dark:bg-black">
+        {(!isOnline || errorMsg || toastMsg) && (
+          <div className="px-4 py-2 space-y-2 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
+            {!isOnline && (
+              <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-xs text-amber-600 dark:text-amber-400">
+                {t('messages.offlineNotice')}
+              </div>
+            )}
+
+            {errorMsg && (
+              <div
+                role="alert"
+                className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 text-xs text-[#FF305C] flex items-center justify-between gap-2"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span className="break-words">{errorMsg}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setErrorMsg('')}
+                  aria-label={t('common.close')}
+                  className="p-1 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-900/40 shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            {toastMsg && (
+              <div
+                role="status"
+                className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-xs text-emerald-600 dark:text-emerald-400 flex items-center justify-between gap-2"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span className="break-words">{toastMsg}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setToastMsg('')}
+                  aria-label={t('common.close')}
+                  className="p-1 rounded-lg hover:bg-emerald-100 dark:hover:bg-emerald-900/40 shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
           </div>
         )}
 
-        {errorMsg && (
-          <div
-            role="alert"
-            className="mb-4 p-3 rounded-xl bg-[#F05265]/15 border border-[#F05265]/30 text-xs text-[#F05265] flex items-center justify-between gap-2"
-          >
-            <span className="flex items-center gap-2 min-w-0">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span className="break-words">{errorMsg}</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setErrorMsg('')}
-              aria-label={t('common.close')}
-              className="p-1 rounded-lg hover:bg-[#F05265]/20 shrink-0"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
-
-        {toastMsg && (
-          <div
-            role="status"
-            className="mb-4 p-3 rounded-xl bg-[#35C98A]/15 border border-[#35C98A]/30 text-xs text-[#35C98A] flex items-center justify-between gap-2"
-          >
-            <span className="flex items-center gap-2 min-w-0">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span className="break-words">{toastMsg}</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setToastMsg('')}
-              aria-label={t('common.close')}
-              className="p-1 rounded-lg hover:bg-[#35C98A]/20 shrink-0"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 min-h-[70vh]">
-          {/* Conversation List */}
+        {/* Instagram Direct Split Layout */}
+        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[340px_minmax(0,1fr)] lg:grid-cols-[380px_minmax(0,1fr)]">
+          {/* Conversation List Sidebar */}
           <aside
-            className={`min-w-0 rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 overflow-hidden flex-col ${
+            className={`min-w-0 min-h-0 md:border-e border-zinc-200 dark:border-zinc-800 flex-col bg-white dark:bg-black ${
               activeConv || (loadingConv && conversationId) ? 'hidden md:flex' : 'flex'
             }`}
           >
-            <div className="p-4 border-b border-slate-200 dark:border-white/10">
-              <h1 className="font-display text-lg font-bold">{t('messages.conversationsTitle')}</h1>
+            <div className="h-16 px-5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between shrink-0">
+              <h1 className="font-display text-lg font-bold text-zinc-900 dark:text-white truncate">
+                {t('messages.conversationsTitle')}
+              </h1>
             </div>
-            <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
+
+            <div className="flex-1 overflow-y-auto">
+              {/* Incoming Friend/Message Requests */}
               {incomingReqs.length > 0 && (
-                <div className="p-3 bg-[#9B7BFF]/10 space-y-2.5">
-                  <p className="text-[11px] font-bold text-[#9B7BFF] flex items-center gap-1.5 px-1">
+                <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 space-y-2.5">
+                  <p className="text-[11px] font-semibold text-[#FF305C] flex items-center gap-1.5">
                     <UserPlus className="w-3.5 h-3.5 shrink-0" />
                     <span>
                       {t('messages.incomingRequestsTitle')} ({incomingReqs.length})
                     </span>
                   </p>
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {incomingReqs.map(({ request, profile: peer }) => (
-                      <div
-                        key={request.requestId}
-                        className="rounded-2xl bg-white dark:bg-[#202737] border border-[#9B7BFF]/30 p-3 space-y-2.5"
-                      >
-                        <Link to={`/profile/${peer.uid}`} className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-10 h-10 rounded-full bg-[#171C28] overflow-hidden flex items-center justify-center shrink-0">
+                      <div key={request.requestId} className="space-y-2 pb-2.5 last:pb-0 border-b last:border-b-0 border-zinc-200 dark:border-zinc-800">
+                        <Link to={`/profile/${peer.uid}`} className="flex items-center gap-3 min-w-0">
+                          <div className="w-11 h-11 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden flex items-center justify-center shrink-0">
                             {peer.mainPhotoUrl ? (
                               <img
                                 src={peer.mainPhotoUrl}
                                 alt={peer.displayName}
+                                referrerPolicy="no-referrer"
                                 className="w-full h-full object-cover"
                               />
                             ) : (
-                              <User className="w-4 h-4 text-[#A7AFBF]" />
+                              <User className="w-5 h-5 text-zinc-400" />
                             )}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="text-xs font-bold truncate">
+                            <p className="text-xs font-semibold text-zinc-900 dark:text-white truncate">
                               {peer.displayName}, {peer.age}
                             </p>
-                            <p className="text-[11px] text-slate-600 dark:text-[#A7AFBF] truncate">
+                            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
                               {request.introMessage
                                 ? `“${request.introMessage}”`
                                 : t('messages.pendingRequestHint')}
                             </p>
                           </div>
                         </Link>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
                             disabled={actingReqUid === peer.uid}
                             onClick={() => handleAcceptIncomingReq(peer)}
-                            className="flex-1 py-2 px-2.5 rounded-xl bg-[#35C98A] text-[#0D1018] text-[11px] font-bold inline-flex items-center justify-center gap-1 disabled:opacity-50"
+                            className="flex-1 py-1.5 px-3 rounded-lg bg-[#FF305C] hover:bg-[#FF305C]/90 text-white text-xs font-semibold inline-flex items-center justify-center gap-1 disabled:opacity-50"
                           >
                             <UserCheck className="w-3.5 h-3.5" />
                             <span>{t('messages.acceptAndChat')}</span>
@@ -503,7 +510,7 @@ export const MessagesPage: React.FC = () => {
                             disabled={actingReqUid === peer.uid}
                             onClick={() => handleDeclineIncomingReq(peer.uid)}
                             aria-label={t('likes.declineRequest')}
-                            className="p-2 rounded-xl bg-slate-100 dark:bg-[#171C28] text-slate-500 dark:text-[#A7AFBF] hover:text-[#F05265] disabled:opacity-50"
+                            className="py-1.5 px-2.5 rounded-lg bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 hover:text-[#FF305C] disabled:opacity-50"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -515,15 +522,17 @@ export const MessagesPage: React.FC = () => {
               )}
 
               {conversations.length === 0 && incomingReqs.length === 0 && readyMatches.length === 0 ? (
-                <div className="p-8 text-center space-y-2">
-                  <MessageCircle className="w-8 h-8 text-[#A7AFBF] mx-auto" />
-                  <p className="text-sm font-semibold">{t('messages.emptyConversations')}</p>
-                  <p className="text-xs text-slate-500 dark:text-[#A7AFBF]">
+                <div className="p-10 text-center space-y-2">
+                  <MessageCircle className="w-9 h-9 text-zinc-400 dark:text-zinc-600 mx-auto" />
+                  <p className="text-sm font-semibold text-zinc-900 dark:text-white">
+                    {t('messages.emptyConversations')}
+                  </p>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
                     {t('messages.emptyConversationsDesc')}
                   </p>
                 </div>
               ) : (
-                <>
+                <div>
                   {conversations.map((conv) => {
                     const peer = peers[conv.conversationId];
                     const unread =
@@ -533,35 +542,55 @@ export const MessagesPage: React.FC = () => {
                       <Link
                         key={conv.conversationId}
                         to={`/messages/${conv.conversationId}`}
-                        className={`p-3.5 flex items-center gap-3 transition-colors ${
+                        className={`px-4 py-3 flex items-center gap-3 transition-colors ${
                           active
-                            ? 'bg-[#FF5277]/10'
-                            : 'hover:bg-slate-50 dark:hover:bg-white/5'
+                            ? 'bg-zinc-100 dark:bg-zinc-900'
+                            : 'hover:bg-zinc-50 dark:hover:bg-zinc-950'
                         }`}
                       >
-                        <div className="w-11 h-11 rounded-full bg-[#202737] overflow-hidden flex items-center justify-center shrink-0">
-                          {peer?.mainPhotoUrl ? (
-                            <img
-                              src={peer.mainPhotoUrl}
-                              alt={peer.displayName}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <User className="w-5 h-5 text-[#A7AFBF]" />
-                          )}
+                        <div
+                          className={`p-[2px] rounded-full shrink-0 ${
+                            peer?.isOnline ? 'nm-story-ring' : ''
+                          }`}
+                        >
+                          <div className="w-12 h-12 rounded-full bg-zinc-100 dark:bg-zinc-900 border-2 border-white dark:border-black overflow-hidden flex items-center justify-center">
+                            {peer?.mainPhotoUrl ? (
+                              <img
+                                src={peer.mainPhotoUrl}
+                                alt={peer.displayName}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <User className="w-5 h-5 text-zinc-400" />
+                            )}
+                          </div>
                         </div>
+
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
-                            <p className="text-sm font-semibold truncate">
+                            <p
+                              className={`text-sm truncate ${
+                                unread > 0
+                                  ? 'font-bold text-zinc-900 dark:text-white'
+                                  : 'font-medium text-zinc-900 dark:text-zinc-100'
+                              }`}
+                            >
                               {peer?.displayName || t('common.loading')}
                             </p>
                             {unread > 0 && (
-                              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF5277] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                              <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#FF305C] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shrink-0">
                                 {unread}
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-slate-500 dark:text-[#A7AFBF] truncate">
+                          <p
+                            className={`text-xs truncate ${
+                              unread > 0
+                                ? 'font-semibold text-zinc-900 dark:text-white'
+                                : 'text-zinc-500 dark:text-zinc-400'
+                            }`}
+                          >
                             {conv.lastMessagePreview || t('messages.emptyThread')}
                           </p>
                         </div>
@@ -570,99 +599,121 @@ export const MessagesPage: React.FC = () => {
                   })}
 
                   {readyMatches.length > 0 && (
-                    <div className="p-3 space-y-2">
-                      <p className="text-[11px] font-bold text-[#35C98A] flex items-center gap-1.5 px-1">
-                        <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                    <div className="pt-4 pb-3 border-t border-zinc-200 dark:border-zinc-800 mt-2">
+                      <p className="px-4 pb-2 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                        <UserCheck className="w-3.5 h-3.5 shrink-0 text-emerald-500" />
                         <span>
                           {t('messages.readyToChatMatches')} ({readyMatches.length})
                         </span>
                       </p>
-                      <div className="space-y-1.5">
+                      <div>
                         {readyMatches.map(({ match, profile: peer }) => (
                           <Link
                             key={match.matchId}
                             to={`/messages/${match.matchId}`}
-                            className={`p-2.5 rounded-2xl flex items-center gap-3 transition-colors ${
+                            className={`px-4 py-2.5 flex items-center gap-3 transition-colors ${
                               match.matchId === conversationId
-                                ? 'bg-[#FF5277]/10'
-                                : 'hover:bg-slate-50 dark:hover:bg-white/5'
+                                ? 'bg-zinc-100 dark:bg-zinc-900'
+                                : 'hover:bg-zinc-50 dark:hover:bg-zinc-950'
                             }`}
                           >
-                            <div className="w-10 h-10 rounded-full bg-[#202737] overflow-hidden flex items-center justify-center shrink-0">
-                              {peer.mainPhotoUrl ? (
-                                <img
-                                  src={peer.mainPhotoUrl}
-                                  alt={peer.displayName}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <User className="w-4 h-4 text-[#A7AFBF]" />
-                              )}
+                            <div
+                              className={`p-[2px] rounded-full shrink-0 ${
+                                peer.isOnline ? 'nm-story-ring' : ''
+                              }`}
+                            >
+                              <div className="w-11 h-11 rounded-full bg-zinc-100 dark:bg-zinc-900 border-2 border-white dark:border-black overflow-hidden flex items-center justify-center">
+                                {peer.mainPhotoUrl ? (
+                                  <img
+                                    src={peer.mainPhotoUrl}
+                                    alt={peer.displayName}
+                                    referrerPolicy="no-referrer"
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <User className="w-4 h-4 text-zinc-400" />
+                                )}
+                              </div>
                             </div>
                             <div className="flex-1 min-w-0">
-                              <p className="text-xs font-bold truncate">
+                              <p className="text-xs font-semibold text-zinc-900 dark:text-white truncate">
                                 {peer.displayName}, {peer.age}
                               </p>
-                              <p className="text-[11px] text-[#FF5277] truncate">
+                              <p className="text-[11px] text-[#FF305C] truncate">
                                 {t('messages.startNewChatHint')}
                               </p>
                             </div>
-                            <MessageCircle className="w-4 h-4 text-[#FF5277] shrink-0" />
+                            <MessageCircle className="w-4 h-4 text-[#FF305C] shrink-0" />
                           </Link>
                         ))}
                       </div>
                     </div>
                   )}
-                </>
+                </div>
               )}
             </div>
           </aside>
 
           {/* Chat Thread */}
           <section
-            className={`min-w-0 w-full max-w-full md:col-span-2 rounded-2xl sm:rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 overflow-hidden flex-col min-h-[440px] max-h-[calc(100dvh-10.5rem)] md:max-h-[78vh] md:min-h-[70vh] ${
+            className={`min-w-0 min-h-0 flex-col bg-white dark:bg-black ${
               activeConv || (loadingConv && conversationId) ? 'flex' : 'hidden md:flex'
             }`}
           >
             {!activeConv ? (
-              <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-500 dark:text-[#A7AFBF] space-y-2">
-                <MessageCircle className="w-10 h-10 opacity-50" />
-                <p className="text-sm">
+              <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-3">
+                <div className="w-20 h-20 rounded-full border-2 border-zinc-900 dark:border-white flex items-center justify-center">
+                  <MessageCircle className="w-9 h-9 text-zinc-900 dark:text-white" />
+                </div>
+                <p className="text-sm text-zinc-500 dark:text-zinc-400 max-w-xs">
                   {loadingConv && conversationId ? t('common.loading') : t('messages.selectPrompt')}
                 </p>
               </div>
             ) : (
               <>
                 {/* Thread Header */}
-                <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-white/10 flex items-center justify-between gap-2 min-w-0">
+                <div className="h-16 px-3 sm:px-5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2 shrink-0">
                   <div className="flex items-center gap-2 min-w-0">
                     <Link
                       to="/messages"
                       aria-label={t('onboarding.back')}
-                      className="md:hidden p-2 -ms-2 rounded-xl text-slate-500 dark:text-[#A7AFBF] hover:bg-slate-100 dark:hover:bg-white/5"
+                      className="md:hidden p-2 -ms-1 rounded-full text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900"
                     >
-                      <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+                      <ArrowLeft className="w-5 h-5 rtl:rotate-180" />
                     </Link>
                     <Link
                       to={activePeer ? `/profile/${activePeer.uid}` : '#'}
                       className="flex items-center gap-3 min-w-0"
                     >
-                      <div className="w-10 h-10 rounded-full bg-[#202737] overflow-hidden flex items-center justify-center shrink-0">
-                        {activePeer?.mainPhotoUrl ? (
-                          <img
-                            src={activePeer.mainPhotoUrl}
-                            alt={activePeer.displayName}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <User className="w-4 h-4 text-[#A7AFBF]" />
-                        )}
+                      <div
+                        className={`p-[2px] rounded-full shrink-0 ${
+                          activePeer?.isOnline ? 'nm-story-ring' : ''
+                        }`}
+                      >
+                        <div className="w-10 h-10 rounded-full bg-zinc-100 dark:bg-zinc-900 border-2 border-white dark:border-black overflow-hidden flex items-center justify-center">
+                          {activePeer?.mainPhotoUrl ? (
+                            <img
+                              src={activePeer.mainPhotoUrl}
+                              alt={activePeer.displayName}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <User className="w-4 h-4 text-zinc-400" />
+                          )}
+                        </div>
                       </div>
                       <div className="min-w-0">
-                        <p className="font-display font-bold text-sm truncate">
+                        <p className="font-display font-bold text-sm text-zinc-900 dark:text-white truncate">
                           {activePeer?.displayName || '...'}
                         </p>
-                        <p className="text-[11px] text-[#35C98A]">
+                        <p
+                          className={`text-[11px] truncate ${
+                            peerIsTyping || activePeer?.isOnline
+                              ? 'text-emerald-500 font-medium'
+                              : 'text-zinc-500 dark:text-zinc-400'
+                          }`}
+                        >
                           {peerIsTyping
                             ? t('messages.typing')
                             : activePeer?.isOnline
@@ -673,13 +724,13 @@ export const MessagesPage: React.FC = () => {
                     </Link>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={handleUnmatch}
                       title={t('messages.unmatch')}
                       aria-label={t('messages.unmatch')}
-                      className="p-2 rounded-lg text-slate-500 dark:text-[#A7AFBF] hover:bg-slate-100 dark:hover:bg-white/5"
+                      className="w-9 h-9 rounded-full text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 flex items-center justify-center transition-colors"
                     >
                       <UserMinus className="w-4 h-4" />
                     </button>
@@ -688,7 +739,7 @@ export const MessagesPage: React.FC = () => {
                       onClick={handleBlock}
                       title={t('profile.blockUser')}
                       aria-label={t('profile.blockUser')}
-                      className="p-2 rounded-lg text-slate-500 dark:text-[#A7AFBF] hover:text-[#F05265]"
+                      className="w-9 h-9 rounded-full text-zinc-500 dark:text-zinc-400 hover:text-[#FF305C] hover:bg-zinc-100 dark:hover:bg-zinc-900 flex items-center justify-center transition-colors"
                     >
                       <Ban className="w-4 h-4" />
                     </button>
@@ -697,7 +748,7 @@ export const MessagesPage: React.FC = () => {
                       onClick={() => setReportOpen(true)}
                       title={t('profile.reportUser')}
                       aria-label={t('profile.reportUser')}
-                      className="p-2 rounded-lg text-slate-500 dark:text-[#A7AFBF] hover:text-[#F2B749]"
+                      className="w-9 h-9 rounded-full text-zinc-500 dark:text-zinc-400 hover:text-amber-500 hover:bg-zinc-100 dark:hover:bg-zinc-900 flex items-center justify-center transition-colors"
                     >
                       <Flag className="w-4 h-4" />
                     </button>
@@ -706,15 +757,15 @@ export const MessagesPage: React.FC = () => {
                       onClick={handleDeleteConv}
                       title={t('messages.deleteConversation')}
                       aria-label={t('messages.deleteConversation')}
-                      className="p-2 rounded-lg text-slate-500 dark:text-[#A7AFBF] hover:text-[#F05265]"
+                      className="w-9 h-9 rounded-full text-zinc-500 dark:text-zinc-400 hover:text-[#FF305C] hover:bg-zinc-100 dark:hover:bg-zinc-900 flex items-center justify-center transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
 
-                {/* Messages */}
-                <div className="flex-1 min-h-0 p-3 sm:p-4 space-y-3 overflow-y-auto">
+                {/* Messages Stream */}
+                <div className="flex-1 min-h-0 px-3 sm:px-5 py-4 space-y-2.5 overflow-y-auto">
                   {introNote && !messages.some((m) => m.text === introNote.text) && (
                     <div
                       className={`flex ${
@@ -722,10 +773,10 @@ export const MessagesPage: React.FC = () => {
                       }`}
                     >
                       <div
-                        className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm space-y-1 border ${
+                        className={`max-w-[78%] rounded-3xl px-4 py-2.5 text-sm space-y-1 ${
                           introNote.senderUid === firebaseUser?.uid
-                            ? 'bg-[#FF5277]/90 border-[#FF5277] text-white'
-                            : 'bg-[#9B7BFF]/15 border-[#9B7BFF]/30 text-slate-900 dark:text-white'
+                            ? 'bg-[#FF305C] text-white'
+                            : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800'
                         }`}
                       >
                         <p className="text-[10px] font-semibold opacity-80">
@@ -737,7 +788,7 @@ export const MessagesPage: React.FC = () => {
                   )}
 
                   {messages.length === 0 && !introNote ? (
-                    <p className="text-center text-xs text-slate-500 dark:text-[#A7AFBF] py-8">
+                    <p className="text-center text-xs text-zinc-500 dark:text-zinc-400 py-10">
                       {t('messages.emptyThread')}
                     </p>
                   ) : (
@@ -749,22 +800,23 @@ export const MessagesPage: React.FC = () => {
                           className={`flex ${mine ? 'justify-end' : 'justify-start'}`}
                         >
                           <div
-                            className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm space-y-1.5 ${
+                            className={`max-w-[76%] rounded-3xl px-4 py-2.5 text-sm space-y-1.5 ${
                               mine
-                                ? 'bg-[#FF5277] text-white'
-                                : 'bg-slate-100 dark:bg-[#202737] text-slate-900 dark:text-white'
+                                ? 'bg-[#FF305C] text-white'
+                                : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100'
                             }`}
                           >
                             {m.imageUrl && (
                               <button
                                 type="button"
                                 onClick={() => setLightboxUrl(m.imageUrl || '')}
-                                className="block rounded-xl overflow-hidden focus:outline-none focus:ring-2 focus:ring-white/60"
+                                className="block rounded-2xl overflow-hidden focus:outline-none focus:ring-2 focus:ring-white/60"
                               >
                                 <img
                                   src={m.imageUrl}
                                   alt="Attachment"
-                                  className="max-h-56 w-auto rounded-xl object-cover"
+                                  referrerPolicy="no-referrer"
+                                  className="max-h-60 w-auto rounded-2xl object-cover"
                                 />
                               </button>
                             )}
@@ -794,8 +846,8 @@ export const MessagesPage: React.FC = () => {
 
                 {/* Selected Photo Preview */}
                 {pendingImage && pendingImagePreview && (
-                  <div className="px-3 py-2 border-t border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#131823] flex items-center gap-3">
-                    <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-[#202737] shrink-0">
+                  <div className="px-4 py-2.5 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 flex items-center gap-3 shrink-0">
+                    <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-zinc-200 dark:bg-zinc-800 shrink-0">
                       <img
                         src={pendingImagePreview}
                         alt={pendingImage.name}
@@ -803,18 +855,18 @@ export const MessagesPage: React.FC = () => {
                       />
                     </div>
                     <div className="flex-1 min-w-0 space-y-1">
-                      <p className="text-xs font-medium truncate">
+                      <p className="text-xs font-medium text-zinc-900 dark:text-white truncate">
                         {uploadProgress !== null ? t('messages.uploadingPhoto') : t('messages.photoReady')}
                       </p>
                       {uploadProgress !== null ? (
-                        <div className="h-1.5 rounded-full bg-slate-200 dark:bg-[#202737] overflow-hidden">
+                        <div className="h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
                           <div
-                            className="h-full bg-[#FF5277] transition-all"
+                            className="h-full bg-[#FF305C] transition-all"
                             style={{ width: `${uploadProgress}%` }}
                           />
                         </div>
                       ) : (
-                        <p className="text-[11px] text-slate-500 dark:text-[#A7AFBF] truncate">
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
                           {pendingImage.name}
                         </p>
                       )}
@@ -824,7 +876,7 @@ export const MessagesPage: React.FC = () => {
                       disabled={sending}
                       onClick={clearPendingImage}
                       aria-label={t('common.close')}
-                      className="p-1.5 rounded-lg text-slate-500 dark:text-[#A7AFBF] hover:bg-slate-200 dark:hover:bg-white/10 disabled:opacity-40 shrink-0"
+                      className="p-1.5 rounded-full text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800 disabled:opacity-40 shrink-0"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -835,14 +887,14 @@ export const MessagesPage: React.FC = () => {
                 {showEmojis && (
                   <div
                     aria-label={t('messages.emojis')}
-                    className="p-2.5 border-t border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#131823] max-h-44 overflow-y-auto grid grid-cols-8 sm:grid-cols-10 gap-1"
+                    className="p-2.5 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 max-h-44 overflow-y-auto grid grid-cols-8 sm:grid-cols-10 gap-1 shrink-0"
                   >
                     {CHAT_EMOJIS.map((em) => (
                       <button
                         key={em}
                         type="button"
                         onClick={() => setText((prev) => `${prev}${em}`)}
-                        className="h-9 rounded-lg text-xl hover:bg-slate-200/70 dark:hover:bg-white/10 active:scale-95 transition flex items-center justify-center"
+                        className="h-9 rounded-lg text-xl hover:bg-zinc-200/70 dark:hover:bg-zinc-800 active:scale-95 transition flex items-center justify-center"
                       >
                         {em}
                       </button>
@@ -850,64 +902,63 @@ export const MessagesPage: React.FC = () => {
                   </div>
                 )}
 
-                {/* Input Bar */}
-                <form
-                  onSubmit={handleSend}
-                  className="p-2 sm:p-3 border-t border-slate-200 dark:border-white/10 grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-1.5 sm:gap-2 w-full bg-white dark:bg-[#171C28]"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setShowEmojis((v) => !v)}
-                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center transition-colors ${
-                      showEmojis
-                        ? 'bg-[#FF5277]/15 text-[#FF5277]'
-                        : 'text-slate-500 dark:text-[#A7AFBF] hover:bg-slate-100 dark:hover:bg-white/5'
-                    }`}
-                    aria-label={t('messages.emojis')}
-                    title={t('messages.emojis')}
-                  >
-                    <Smile className="w-5 h-5" />
-                  </button>
+                {/* Instagram Direct Pill Composer */}
+                <form onSubmit={handleSend} className="p-3 sm:p-4 bg-white dark:bg-black shrink-0">
+                  <div className="flex items-center gap-1.5 ps-1.5 pe-1.5 h-12 rounded-full border border-zinc-300 dark:border-zinc-700 focus-within:border-zinc-500 dark:focus-within:border-zinc-500 transition-colors">
+                    <button
+                      type="button"
+                      onClick={() => setShowEmojis((v) => !v)}
+                      className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0 ${
+                        showEmojis
+                          ? 'text-[#FF305C] bg-rose-50 dark:bg-rose-950/30'
+                          : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                      }`}
+                      aria-label={t('messages.emojis')}
+                      title={t('messages.emojis')}
+                    >
+                      <Smile className="w-5 h-5" />
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => imageInputRef.current?.click()}
-                    disabled={!isOnline || sending}
-                    className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl text-slate-500 dark:text-[#A7AFBF] hover:bg-slate-100 dark:hover:bg-white/5 disabled:opacity-50 flex items-center justify-center"
-                    aria-label={t('messages.attachImage')}
-                    title={t('messages.attachImage')}
-                  >
-                    <ImagePlus className="w-5 h-5" />
-                  </button>
+                    <input
+                      ref={imageInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={handleImageSelect}
+                      disabled={!isOnline || sending}
+                    />
 
-                  <input
-                    ref={imageInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="sr-only"
-                    onChange={handleImageSelect}
-                    disabled={!isOnline || sending}
-                  />
+                    <input
+                      type="text"
+                      size={1}
+                      value={text}
+                      onChange={(e) => handleTyping(e.target.value)}
+                      placeholder={t('messages.typePlaceholder')}
+                      disabled={!isOnline || sending}
+                      className="flex-1 min-w-0 bg-transparent text-sm text-zinc-900 dark:text-white placeholder:text-zinc-400 dark:placeholder:text-zinc-500 px-2 focus:outline-none"
+                    />
 
-                  <input
-                    type="text"
-                    size={1}
-                    value={text}
-                    onChange={(e) => handleTyping(e.target.value)}
-                    placeholder={t('messages.typePlaceholder')}
-                    disabled={!isOnline || sending}
-                    className="w-full min-w-0 h-10 px-3 sm:px-3.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5277]"
-                  />
+                    <button
+                      type="button"
+                      onClick={() => imageInputRef.current?.click()}
+                      disabled={!isOnline || sending}
+                      className="w-9 h-9 rounded-full text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 disabled:opacity-50 flex items-center justify-center shrink-0"
+                      aria-label={t('messages.attachImage')}
+                      title={t('messages.attachImage')}
+                    >
+                      <ImagePlus className="w-5 h-5" />
+                    </button>
 
-                  <button
-                    type="submit"
-                    disabled={!isOnline || sending || (!text.trim() && !pendingImage)}
-                    aria-label={t('messages.send')}
-                    className="h-10 px-3 sm:px-4 rounded-xl bg-[#FF5277] text-white text-xs font-semibold hover:bg-[#FF5277]/90 disabled:opacity-50 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
-                  >
-                    <Send className="w-4 h-4 rtl:rotate-180 shrink-0" />
-                    <span className="hidden sm:inline">{t('messages.send')}</span>
-                  </button>
+                    <button
+                      type="submit"
+                      disabled={!isOnline || sending || (!text.trim() && !pendingImage)}
+                      aria-label={t('messages.send')}
+                      className="h-9 px-3.5 rounded-full bg-[#FF305C] text-white text-xs font-semibold hover:bg-[#FF305C]/90 disabled:opacity-40 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-opacity"
+                    >
+                      <Send className="w-3.5 h-3.5 rtl:rotate-180 shrink-0" />
+                      <span className="hidden sm:inline">{t('messages.send')}</span>
+                    </button>
+                  </div>
                 </form>
               </>
             )}
@@ -919,26 +970,28 @@ export const MessagesPage: React.FC = () => {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
             <form
               onSubmit={handleReportSubmit}
-              className="max-w-md w-full rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 space-y-4"
+              className="max-w-md w-full rounded-2xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-6 space-y-4"
             >
-              <h2 className="font-display text-lg font-bold">{t('profile.reportUser')}</h2>
+              <h2 className="font-display text-lg font-bold text-zinc-900 dark:text-white">
+                {t('profile.reportUser')}
+              </h2>
               <input
                 type="text"
                 value={reportReason}
                 onChange={(e) => setReportReason(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#202737] border border-slate-200 dark:border-white/10 text-sm"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-sm text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FF305C]"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setReportOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-[#202737] text-xs font-medium"
+                  className="px-4 py-2 rounded-lg bg-zinc-100 dark:bg-zinc-900 text-zinc-900 dark:text-white text-xs font-semibold"
                 >
                   {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#F05265] text-white text-xs font-semibold"
+                  className="px-4 py-2 rounded-lg bg-[#FF305C] text-white text-xs font-semibold"
                 >
                   {t('common.confirm')}
                 </button>
@@ -946,13 +999,14 @@ export const MessagesPage: React.FC = () => {
             </form>
           </div>
         )}
+
         {/* Photo Lightbox */}
         {lightboxUrl && (
           <div
             role="dialog"
             aria-modal="true"
             onClick={() => setLightboxUrl('')}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
           >
             <button
               type="button"
@@ -965,6 +1019,7 @@ export const MessagesPage: React.FC = () => {
             <img
               src={lightboxUrl}
               alt="Attachment"
+              referrerPolicy="no-referrer"
               onClick={(e) => e.stopPropagation()}
               className="max-h-[85dvh] max-w-full rounded-2xl object-contain"
             />

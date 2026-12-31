@@ -5,7 +5,7 @@ export const NearMeLogo: React.FC<{ size?: number; showWordmark?: boolean }> = (
   showWordmark = true,
 }) => {
   return (
-    <span className="inline-flex items-center gap-2.5 shrink-0 whitespace-nowrap">
+    <span className="inline-flex items-center gap-2.5 shrink-0 whitespace-nowrap select-none">
       <svg
         width={size}
         height={size}
@@ -15,24 +15,31 @@ export const NearMeLogo: React.FC<{ size?: number; showWordmark?: boolean }> = (
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id="nearme-brand-grad" x1="10" y1="10" x2="54" y2="54" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FF5277" />
-            <stop offset="55%" stopColor="#D664B8" />
-            <stop offset="100%" stopColor="#9B7BFF" />
+          <linearGradient
+            id="nearme-brand-grad"
+            x1="8"
+            y1="56"
+            x2="56"
+            y2="8"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0%" stopColor="#F59E0B" />
+            <stop offset="50%" stopColor="#FF305C" />
+            <stop offset="100%" stopColor="#C026D3" />
           </linearGradient>
         </defs>
-        <rect width="64" height="64" rx="16" fill="#171C28" />
+        <rect width="64" height="64" rx="18" fill="url(#nearme-brand-grad)" />
         <path
-          d="M32 50C32 50 14 38.5 14 25C14 18.8 19 14 25 14C28.6 14 31 15.8 32 17.8C33 15.8 35.4 14 39 14C45 14 50 18.8 50 25C50 38.5 32 50 32 50Z"
-          stroke="url(#nearme-brand-grad)"
-          strokeWidth="4.5"
+          d="M32 47.5C32 47.5 16 37 16 25.5C16 20 20.4 16 25.5 16C28.6 16 30.8 17.6 32 19.4C33.2 17.6 35.4 16 38.5 16C43.6 16 48 20 48 25.5C48 37 32 47.5 32 47.5Z"
+          stroke="#FFFFFF"
+          strokeWidth="4.2"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <circle cx="32" cy="27" r="4.5" fill="#FF8EAA" />
+        <circle cx="32" cy="27.5" r="3.6" fill="#FFFFFF" />
       </svg>
       {showWordmark && (
-        <span className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+        <span className="font-display text-[19px] font-extrabold tracking-tight text-zinc-950 dark:text-white leading-none">
           NearMe
         </span>
       )}
@@ -41,11 +48,15 @@ export const NearMeLogo: React.FC<{ size?: number; showWordmark?: boolean }> = (
 };
 
 export const NearMeSpinner: React.FC<{ label?: string }> = ({ label }) => (
-  <div className="flex flex-col items-center justify-center gap-3 py-12" role="status" aria-live="polite">
-    <div className="relative h-10 w-10">
-      <div className="absolute inset-0 rounded-full border-2 border-[#FF5277]/20" />
-      <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-[#FF5277] border-r-[#9B7BFF] animate-spin" />
+  <div
+    className="flex flex-col items-center justify-center gap-3 py-12"
+    role="status"
+    aria-live="polite"
+  >
+    <div className="relative h-9 w-9">
+      <div className="absolute inset-0 rounded-full border-2 border-zinc-200 dark:border-zinc-800" />
+      <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-[#FF305C] animate-spin" />
     </div>
-    {label && <p className="text-sm text-slate-500 dark:text-[#A7AFBF]">{label}</p>}
+    {label && <p className="text-xs text-zinc-500 dark:text-zinc-400">{label}</p>}
   </div>
 );

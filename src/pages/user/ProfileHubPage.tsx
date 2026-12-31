@@ -59,99 +59,196 @@ export const ProfileHubPage: React.FC = () => {
     { to: '/subscription', label: t('profile.subscriptionBilling'), icon: Crown },
   ];
 
+  const tierLabel = account?.membershipTier === 'vip' ? 'VIP' : t('subscription.freeName');
+
   return (
     <AppShell>
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        {/* Header Card */}
-        <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="w-20 h-20 rounded-3xl bg-[#202737] overflow-hidden flex items-center justify-center shrink-0">
-              {profile?.mainPhotoUrl ? (
-                <img
-                  src={profile.mainPhotoUrl}
-                  alt={profile.displayName}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <User className="w-8 h-8 text-[#A7AFBF]" />
-              )}
+      <div className="max-w-[935px] mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-8">
+        {/* Instagram-style Profile Header */}
+        <header className="flex flex-col sm:flex-row sm:items-center gap-6 sm:gap-12">
+          <div className="flex items-center gap-5 sm:block shrink-0">
+            <div className="nm-story-ring p-[3px] rounded-full w-24 h-24 sm:w-36 sm:h-36 shrink-0">
+              <div className="w-full h-full rounded-full bg-white dark:bg-black p-[3px]">
+                <div className="w-full h-full rounded-full bg-zinc-100 dark:bg-zinc-900 overflow-hidden flex items-center justify-center">
+                  {profile?.mainPhotoUrl ? (
+                    <img
+                      src={profile.mainPhotoUrl}
+                      alt={profile.displayName}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <User className="w-10 h-10 sm:w-14 sm:h-14 text-zinc-400 dark:text-zinc-600" />
+                  )}
+                </div>
+              </div>
             </div>
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <h1 className="font-display text-2xl font-bold">
+
+            {/* Mobile Stats next to avatar */}
+            <div className="flex-1 grid grid-cols-3 gap-2 text-center sm:hidden">
+              <div>
+                <p className="font-semibold text-base text-zinc-900 dark:text-white tabular-nums">
+                  {photoCount}
+                </p>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                  {t('profile.photoGallery')}
+                </p>
+              </div>
+              <div>
+                <p className="font-semibold text-base text-zinc-900 dark:text-white tabular-nums">
+                  {completion}%
+                </p>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                  {t('profile.completion')}
+                </p>
+              </div>
+              <div>
+                <p className="font-semibold text-base text-zinc-900 dark:text-white truncate">
+                  {tierLabel}
+                </p>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                  {t('profile.subscriptionBilling')}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex-1 min-w-0 space-y-4">
+            {/* Name & Actions Row */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h1 className="font-display text-xl sm:text-2xl font-bold text-zinc-900 dark:text-white truncate">
                   {profile?.displayName || t('profile.myProfile')}
                 </h1>
                 {profile?.verificationStatus === 'verified' && (
-                  <BadgeCheck className="w-5 h-5 text-[#35C98A]" />
+                  <BadgeCheck className="w-5 h-5 text-[#3897F0] shrink-0" />
                 )}
               </div>
-              <p className="text-xs text-slate-500 dark:text-[#A7AFBF]">
-                {profile?.city}, {profile?.country} ·{' '}
-                {account?.membershipTier === 'vip' ? 'VIP' : t('subscription.freeName')}
-              </p>
-              {firebaseUser && (
+
+              <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  to={`/profile/${firebaseUser.uid}`}
-                  className="inline-block text-xs font-medium text-[#FF5277] hover:underline"
+                  to="/profile/edit"
+                  className="px-4 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-900 dark:text-white text-xs sm:text-[13px] font-semibold transition-colors"
                 >
-                  {t('nearby.viewProfile')}
+                  {t('profile.editProfile')}
                 </Link>
+                {firebaseUser && (
+                  <Link
+                    to={`/profile/${firebaseUser.uid}`}
+                    className="px-4 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-900 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-900 dark:text-white text-xs sm:text-[13px] font-semibold transition-colors"
+                  >
+                    {t('nearby.viewProfile')}
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            {/* Desktop Unboxed Stats Row */}
+            <div className="hidden sm:flex items-center gap-8 text-sm">
+              <div className="flex items-baseline gap-1.5">
+                <span className="font-bold text-zinc-900 dark:text-white tabular-nums">
+                  {photoCount}
+                </span>
+                <span className="text-zinc-500 dark:text-zinc-400">{t('profile.photoGallery')}</span>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="font-bold text-zinc-900 dark:text-white tabular-nums">
+                  {completion}%
+                </span>
+                <span className="text-zinc-500 dark:text-zinc-400">{t('profile.completion')}</span>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="font-bold text-zinc-900 dark:text-white">{tierLabel}</span>
+              </div>
+            </div>
+
+            {/* Bio / Location / Completion */}
+            <div className="space-y-2.5 max-w-md">
+              {(profile?.city || profile?.country) && (
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                  {[profile?.city, profile?.country].filter(Boolean).join(' · ')}
+                </p>
               )}
+
+              <div className="space-y-1.5 pt-0.5">
+                <div className="h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-900 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[#FF305C] transition-all duration-300"
+                    style={{ width: `${completion}%` }}
+                  />
+                </div>
+                {account?.selfieVerificationStatus === 'none' && (
+                  <button
+                    type="button"
+                    disabled={verifying}
+                    onClick={handleRequestVerification}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3897F0] hover:underline disabled:opacity-50 pt-1"
+                  >
+                    <BadgeCheck className="w-4 h-4" />
+                    <span>{t('profile.requestSelfieVerify')}</span>
+                  </button>
+                )}
+                {account?.selfieVerificationStatus === 'pending' && (
+                  <p className="text-xs font-medium text-amber-500 pt-0.5">
+                    {t('profile.pendingVerification')}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
+        </header>
 
-          <div className="min-w-[200px] space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-500 dark:text-[#A7AFBF]">{t('profile.completion')}</span>
-              <span className="font-bold tabular-nums">{completion}%</span>
-            </div>
-            <div className="h-2 rounded-full bg-slate-100 dark:bg-[#202737] overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-[#FF5277] to-[#35C98A]"
-                style={{ width: `${completion}%` }}
-              />
-            </div>
-
-            {account?.selfieVerificationStatus === 'none' && (
-              <button
-                type="button"
-                disabled={verifying}
-                onClick={handleRequestVerification}
-                className="w-full mt-2 py-2 px-3 rounded-xl bg-[#9B7BFF]/15 text-[#9B7BFF] text-xs font-semibold hover:bg-[#9B7BFF]/25"
-              >
-                {t('profile.requestSelfieVerify')}
-              </button>
-            )}
-            {account?.selfieVerificationStatus === 'pending' && (
-              <p className="text-[11px] text-[#F2B749]">{t('profile.pendingVerification')}</p>
-            )}
-          </div>
-        </div>
-
-        {/* Navigation Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {/* Highlight-style Quick Action Circles */}
+        <section
+          aria-label={t('profile.myProfile')}
+          className="flex items-start gap-4 sm:gap-6 overflow-x-auto no-scrollbar pb-2"
+        >
           {links.map((item) => {
             const Icon = item.icon;
             return (
               <Link
                 key={item.to}
                 to={item.to}
-                className="p-4 rounded-2xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 hover:border-[#FF5277]/40 flex items-center justify-between gap-3 transition-colors"
+                className="flex flex-col items-center gap-2 shrink-0 w-[72px] sm:w-[80px] group"
               >
-                <div className="flex items-center gap-3">
-                  <Icon className="w-5 h-5 text-[#FF5277]" />
-                  <span className="text-sm font-medium">{item.label}</span>
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full border border-zinc-200 dark:border-zinc-800 p-1 group-hover:border-[#FF305C] transition-colors">
+                  <div className="w-full h-full rounded-full bg-zinc-50 dark:bg-zinc-950 flex items-center justify-center text-zinc-800 dark:text-zinc-200 group-hover:text-[#FF305C] transition-colors">
+                    <Icon className="w-5 h-5" />
+                  </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#A7AFBF] rtl:rotate-180" />
+                <span className="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 text-center leading-tight line-clamp-2">
+                  {item.label}
+                </span>
               </Link>
             );
           })}
-        </div>
+        </section>
 
+        {/* Clean Hairline Account Menu */}
+        <nav className="border-t border-b border-zinc-200 dark:border-zinc-800 divide-y divide-zinc-200 dark:divide-zinc-800">
+          {links.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="py-3.5 px-1 flex items-center justify-between gap-3 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-950 transition-colors"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <Icon className="w-5 h-5 text-zinc-500 dark:text-zinc-400 shrink-0" />
+                  <span className="text-sm font-medium truncate">{item.label}</span>
+                </div>
+                <ChevronRight className="w-4 h-4 text-zinc-400 dark:text-zinc-600 shrink-0 rtl:rotate-180" />
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Sign Out */}
         <button
           type="button"
           onClick={logout}
-          className="w-full py-3 rounded-2xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 text-[#F05265] text-sm font-semibold flex items-center justify-center gap-2 hover:bg-[#F05265]/10"
+          className="w-full py-3 rounded-xl border border-zinc-200 dark:border-zinc-800 text-[#FF305C] text-sm font-semibold flex items-center justify-center gap-2 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
         >
           <LogOut className="w-4 h-4" />
           <span>{t('auth.logout')}</span>
