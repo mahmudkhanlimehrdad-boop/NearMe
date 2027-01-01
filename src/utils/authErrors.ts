@@ -71,8 +71,24 @@ export function extractFirebaseAuthErrorDetails(err: unknown): FirebaseAuthError
   };
 }
 
+const EXPECTED_USER_AUTH_CODES = new Set([
+  'auth/email-already-in-use',
+  'auth/invalid-credential',
+  'auth/invalid-login-credentials',
+  'auth/wrong-password',
+  'auth/user-not-found',
+  'auth/invalid-email',
+  'auth/weak-password',
+  'auth/missing-email',
+  'auth/missing-password',
+  'auth/too-many-requests',
+]);
+
 export function getAuthLogSeverity(details: FirebaseAuthErrorSummary): 'warn' | 'error' {
-  return details.isRecoverablePopupDismissal ? 'warn' : 'error';
+  if (details.isRecoverablePopupDismissal || EXPECTED_USER_AUTH_CODES.has(details.code)) {
+    return 'warn';
+  }
+  return 'error';
 }
 
 export function formatGoogleAuthError(

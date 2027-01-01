@@ -32,17 +32,17 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[#0D1018] text-white p-6">
-          <div className="max-w-md w-full rounded-2xl bg-[#171C28] border border-white/10 p-6 space-y-4">
-            <h2 className="text-xl font-semibold text-[#F05265]">Application Error</h2>
-            <p className="text-sm text-[#A7AFBF] break-words">{this.state.message}</p>
+        <div className="min-h-screen flex items-center justify-center bg-black text-white p-6">
+          <div className="nm-modal-in max-w-md w-full rounded-3xl bg-zinc-950 border border-zinc-800 p-6 space-y-4">
+            <h2 className="text-xl font-semibold text-[#FF305C]">Application Error</h2>
+            <p className="text-sm text-zinc-400 break-words">{this.state.message}</p>
             <button
               type="button"
               onClick={() => {
                 this.setState({ hasError: false, message: '' });
                 window.location.href = '/';
               }}
-              className="px-4 py-2 rounded-xl bg-[#FF5277] text-white text-sm font-medium hover:bg-[#FF5277]/90 transition-colors"
+              className="nm-btn-glow px-4 py-2 rounded-xl bg-[#FF305C] text-white text-sm font-medium hover:bg-[#e11d48]"
             >
               Return Home
             </button>

@@ -17,10 +17,10 @@ export const LandingPage: React.FC = () => {
   const { firebaseUser, firebaseStatus, theme, toggleTheme } = useApp();
 
   return (
-    <div className="min-h-screen bg-white dark:bg-black text-zinc-950 dark:text-zinc-50 flex flex-col">
+    <div className="min-h-screen bg-white dark:bg-black nm-ambient-bg text-zinc-950 dark:text-zinc-50 flex flex-col overflow-x-clip">
       {/* 3-Zone Top Navigation Bar */}
       <header className="sticky top-0 z-30 border-b border-zinc-200 dark:border-zinc-800/80 bg-white/95 dark:bg-black/95 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto h-16 px-4 sm:px-6 flex items-center justify-between gap-8">
+        <div className="max-w-6xl mx-auto h-16 px-4 sm:px-6 flex items-center justify-between gap-4 sm:gap-8">
           <Link to="/" className="shrink-0">
             <NearMeLogo size={28} />
           </Link>
@@ -66,7 +66,7 @@ export const LandingPage: React.FC = () => {
 
       <main className="flex-1">
         {/* Editorial Social Collage Hero */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12 lg:py-20">
+        <section className="nm-fade-up max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-12 lg:py-20">
           <div className="grid lg:grid-cols-12 gap-10 lg:gap-14 items-center">
             <div className="lg:col-span-5 space-y-6">
               <p className="text-xs font-semibold tracking-wide text-[#FF305C]">
@@ -84,7 +84,7 @@ export const LandingPage: React.FC = () => {
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
                   to={firebaseUser ? '/nearby' : '/register'}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#FF305C] text-white text-sm font-semibold hover:bg-[#e11d48] transition-colors whitespace-nowrap"
+                  className="nm-btn-glow inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#FF305C] text-white text-sm font-semibold hover:bg-[#e11d48] whitespace-nowrap"
                 >
                   <span>{firebaseUser ? t('landing.ctaExplore') : t('landing.ctaPrimary')}</span>
                   <ArrowRight className="w-4 h-4 rtl:rotate-180" />
@@ -141,20 +141,20 @@ export const LandingPage: React.FC = () => {
                 </div>
 
                 <div className="col-span-5 flex flex-col gap-3 sm:gap-4">
-                  <div className="flex-1 rounded-2xl overflow-hidden bg-zinc-100 dark:bg-zinc-900 min-h-[180px]">
+                  <div className="flex-1 rounded-2xl overflow-hidden bg-zinc-100 dark:bg-zinc-900 min-h-[120px] sm:min-h-[180px] shadow-md">
                     <img
                       src={socialEveningImg}
                       alt="Member smiling on a twilight rooftop overlooking the city"
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover object-top hover:scale-[1.03] transition-transform duration-500"
+                      className="w-full h-full object-cover object-top hover:scale-[1.04] transition-transform duration-500"
                     />
                   </div>
-                  <div className="flex-1 rounded-2xl overflow-hidden bg-zinc-100 dark:bg-zinc-900 min-h-[180px]">
+                  <div className="flex-1 rounded-2xl overflow-hidden bg-zinc-100 dark:bg-zinc-900 min-h-[120px] sm:min-h-[180px] shadow-md">
                     <img
                       src={socialTravelImg}
                       alt="Traveler smiling along a sunlit European street"
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover object-top hover:scale-[1.03] transition-transform duration-500"
+                      className="w-full h-full object-cover object-top hover:scale-[1.04] transition-transform duration-500"
                     />
                   </div>
                 </div>

@@ -364,7 +364,7 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
 
   return (
     <AppShell>
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
+      <div className="nm-fade-up max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
         {/* Header Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -429,7 +429,7 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
               <button
                 type="button"
                 onClick={() => requestAndEnableNearby(radiusKm)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF305C] text-white text-xs font-semibold hover:bg-[#e11d48] whitespace-nowrap transition-colors"
+                className="nm-btn-glow inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF305C] text-white text-xs font-semibold hover:bg-[#e11d48] whitespace-nowrap"
               >
                 <MapPin className="w-3.5 h-3.5" />
                 <span>{t('nearby.enableBtn')}</span>
@@ -542,11 +542,11 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
 
         {/* Opt-in Prompt when Paused */}
         {!nearbyEnabled ? (
-          <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 p-8 sm:p-10 text-center max-w-lg mx-auto space-y-5">
+          <div className="nm-card-hover rounded-3xl border border-zinc-200 dark:border-zinc-800 bg-white/70 dark:bg-zinc-950/70 backdrop-blur-sm p-6 sm:p-10 text-center max-w-lg mx-auto space-y-5">
             <img
               src={compassEmptyImg}
               alt="Nearby Compass"
-              className="w-56 h-40 object-cover rounded-2xl mx-auto"
+              className="w-48 sm:w-56 h-36 sm:h-40 object-cover rounded-2xl mx-auto shadow-lg"
             />
             <div className="space-y-2">
               <h2 className="font-display text-xl font-bold">{t('nearby.enablePromptTitle')}</h2>
@@ -558,7 +558,7 @@ export const NearbyPage: React.FC<{ initialMode?: 'cards' | 'radar' }> = ({
               <button
                 type="button"
                 onClick={() => requestAndEnableNearby(radiusKm)}
-                className="px-6 py-3 rounded-xl bg-[#FF305C] text-white text-sm font-semibold hover:bg-[#e11d48] transition-colors"
+                className="nm-btn-glow px-6 py-3 rounded-xl bg-[#FF305C] text-white text-sm font-semibold hover:bg-[#e11d48]"
               >
                 {t('nearby.enableBtn')}
               </button>

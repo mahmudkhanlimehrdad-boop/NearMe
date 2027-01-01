@@ -53,20 +53,20 @@ export const SubscriptionPage: React.FC = () => {
 
   return (
     <AppShell>
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-8">
+      <div className="nm-fade-up max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <h1 className="font-display text-2xl sm:text-3xl font-bold flex items-center gap-2.5">
-              <Crown className="w-7 h-7 text-amber-400" />
+              <Crown className="w-7 h-7 text-amber-400 shrink-0" />
               <span>{t('subscription.title')}</span>
             </h1>
-            <p className="text-sm text-slate-600 dark:text-[#A7AFBF] mt-1">
+            <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
               {t('subscription.subtitle')}
             </p>
           </div>
           <Link
             to="/subscription/history"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 text-xs font-medium"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 hover:border-[#FF305C]/40 text-xs font-medium transition-colors self-start sm:self-auto"
           >
             <Receipt className="w-4 h-4" />
             <span>{t('profile.paymentHistory')}</span>
@@ -96,42 +96,42 @@ export const SubscriptionPage: React.FC = () => {
 
         {/* Free vs VIP Comparison */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="nm-card-hover rounded-3xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-xl font-bold">{t('subscription.freeName')}</h2>
               {account?.membershipTier !== 'vip' && (
-                <span className="text-xs font-semibold text-[#35C98A]">
+                <span className="text-xs font-semibold text-emerald-500">
                   {t('subscription.currentTier')}
                 </span>
               )}
             </div>
-            <ul className="space-y-2.5 text-sm text-slate-600 dark:text-[#A7AFBF]">
+            <ul className="space-y-2.5 text-sm text-zinc-600 dark:text-zinc-400">
               {Array.isArray(freeFeatures) &&
                 freeFeatures.map((f) => (
                   <li key={f} className="flex items-start gap-2">
-                    <Check className="w-4 h-4 text-[#35C98A] shrink-0 mt-0.5" />
+                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                     <span>{f}</span>
                   </li>
                 ))}
             </ul>
           </div>
 
-          <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-[#FF5277]/40 p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-xl font-bold text-[#FF5277]">
+          <div className="nm-card-hover rounded-3xl bg-white dark:bg-zinc-950 border border-[#FF305C]/40 p-6 space-y-4 shadow-[0_12px_36px_-16px_rgba(255,48,92,0.35)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-xl font-bold text-[#FF305C]">
                 {t('subscription.vipName')}
               </h2>
               {account?.membershipTier === 'vip' && (
-                <span className="text-xs font-semibold text-[#35C98A]">
+                <span className="text-xs font-semibold text-emerald-500">
                   {t('subscription.currentTier')}
                 </span>
               )}
             </div>
-            <ul className="space-y-2.5 text-sm text-slate-600 dark:text-[#A7AFBF]">
+            <ul className="space-y-2.5 text-sm text-zinc-600 dark:text-zinc-400">
               {Array.isArray(vipFeatures) &&
                 vipFeatures.map((f) => (
                   <li key={f} className="flex items-start gap-2">
-                    <Check className="w-4 h-4 text-[#FF5277] shrink-0 mt-0.5" />
+                    <Check className="w-4 h-4 text-[#FF305C] shrink-0 mt-0.5" />
                     <span>{f}</span>
                   </li>
                 ))}
@@ -144,20 +144,20 @@ export const SubscriptionPage: React.FC = () => {
           {plans.map((p) => (
             <div
               key={p.id}
-              className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 flex flex-col justify-between space-y-4"
+              className="nm-card-hover rounded-3xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-6 flex flex-col justify-between space-y-4"
             >
               <div>
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-display font-bold text-lg">{p.label}</h3>
                   {p.discount && (
-                    <span className="text-xs font-semibold text-[#35C98A]">
+                    <span className="text-xs font-semibold text-emerald-500">
                       {t('subscription.savePercent', { pct: p.discount })}
                     </span>
                   )}
                 </div>
                 <p className="font-display text-2xl font-bold mt-2 tabular-nums">
                   {formatLocalizedCurrency(p.usd, language)}{' '}
-                  <span className="text-xs font-normal text-slate-500 dark:text-[#A7AFBF]">
+                  <span className="text-xs font-normal text-zinc-500 dark:text-zinc-400">
                     {t('subscription.perMonth')}
                   </span>
                 </p>
@@ -166,7 +166,7 @@ export const SubscriptionPage: React.FC = () => {
                 type="button"
                 disabled={busyPlan === p.id || !configStatus?.paymentConfigured}
                 onClick={() => handleCheckout(p.id)}
-                className="w-full py-2.5 rounded-xl bg-[#FF5277] text-white text-xs font-semibold hover:bg-[#FF5277]/90 disabled:opacity-40"
+                className="nm-btn-glow w-full py-2.5 rounded-xl bg-[#FF305C] text-white text-xs font-semibold hover:bg-[#e11d48] disabled:opacity-40"
               >
                 {busyPlan === p.id ? t('common.loading') : t('subscription.selectPlan')}
               </button>
@@ -193,10 +193,10 @@ export const PaymentHistoryPage: React.FC = () => {
 
   return (
     <AppShell>
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div className="nm-fade-up max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-6">
         <h1 className="font-display text-2xl font-bold">{t('subscription.historyTitle')}</h1>
 
-        <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 overflow-hidden">
+        <div className="rounded-3xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 overflow-hidden">
           {loading ? (
             <div className="p-8 text-center text-sm text-slate-500">{t('common.loading')}</div>
           ) : records.length === 0 ? (

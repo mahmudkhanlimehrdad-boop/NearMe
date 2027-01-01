@@ -253,7 +253,7 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
 
   return (
     <AppShell>
-      <div className="max-w-[780px] w-full min-w-0 mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      <div className="nm-fade-up max-w-[780px] w-full min-w-0 mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         <div className="space-y-4">
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-900 dark:text-white">
             {t('likes.title')}
@@ -345,7 +345,7 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
               {matches.map(({ match, profile: peer }) => (
                 <div
                   key={match.matchId}
-                  className="py-3.5 flex items-center justify-between gap-3"
+                  className="py-3.5 px-2 -mx-2 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-950/70 transition-colors flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
                 >
                   <Link to={`/profile/${peer.uid}`} className="flex items-center gap-3.5 min-w-0">
                     <div
@@ -562,7 +562,7 @@ export const LikesMatchesPage: React.FC<{ initialTab?: MainTab }> = ({
                   </p>
                   <Link
                     to="/subscription"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF305C] hover:bg-[#FF305C]/90 text-white text-xs sm:text-sm font-semibold transition-colors"
+                    className="nm-btn-glow inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF305C] hover:bg-[#e11d48] text-white text-xs sm:text-sm font-semibold"
                   >
                     {t('likes.upgradeVip')}
                   </Link>

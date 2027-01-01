@@ -724,13 +724,13 @@ export const MessagesPage: React.FC = () => {
                     </Link>
                   </div>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={handleUnmatch}
                       title={t('messages.unmatch')}
                       aria-label={t('messages.unmatch')}
-                      className="w-9 h-9 rounded-full text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 flex items-center justify-center transition-colors"
+                      className="w-8 h-8 sm:w-9 sm:h-9 rounded-full text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 flex items-center justify-center transition-colors"
                     >
                       <UserMinus className="w-4 h-4" />
                     </button>
@@ -970,7 +970,7 @@ export const MessagesPage: React.FC = () => {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
             <form
               onSubmit={handleReportSubmit}
-              className="max-w-md w-full rounded-2xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-6 space-y-4"
+              className="nm-modal-in max-w-md w-full rounded-3xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-6 space-y-4 shadow-2xl"
             >
               <h2 className="font-display text-lg font-bold text-zinc-900 dark:text-white">
                 {t('profile.reportUser')}

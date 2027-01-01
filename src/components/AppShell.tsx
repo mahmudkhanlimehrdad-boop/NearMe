@@ -45,11 +45,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     location.pathname === path || location.pathname.startsWith(`${path}/`);
 
   return (
-    <div className="min-h-dvh flex flex-col md:flex-row bg-white dark:bg-black text-zinc-950 dark:text-zinc-50">
+    <div className="min-h-dvh flex flex-col md:flex-row bg-white dark:bg-black nm-ambient-bg text-zinc-950 dark:text-zinc-50 overflow-x-clip">
       {/* Desktop Instagram-Style Navigation Rail */}
-      <aside className="hidden md:flex md:w-[76px] lg:w-60 xl:w-64 md:flex-col md:fixed md:inset-y-0 md:start-0 border-e border-zinc-200 dark:border-zinc-800/80 bg-white dark:bg-black z-30">
-        <div className="h-[72px] px-4 lg:px-6 flex items-center justify-center lg:justify-start">
-          <Link to="/nearby" className="focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF305C] rounded-lg">
+      <aside className="hidden md:flex md:w-[76px] lg:w-[248px] xl:w-[268px] md:flex-col md:fixed md:inset-y-0 md:start-0 border-e border-zinc-200/90 dark:border-zinc-800/80 bg-white/95 dark:bg-black/95 backdrop-blur-md z-30 overflow-hidden">
+        <div className="h-[72px] px-4 lg:px-6 flex items-center justify-center lg:justify-start shrink-0">
+          <Link to="/nearby" className="focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF305C] rounded-lg transition-transform duration-200 hover:scale-[1.03]">
             <span className="hidden lg:inline-flex">
               <NearMeLogo size={30} />
             </span>
@@ -61,7 +61,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
         <nav
           aria-label="Main navigation"
-          className="flex-1 px-2.5 lg:px-3 py-2 space-y-1 overflow-y-auto no-scrollbar"
+          className="flex-1 px-2.5 lg:px-3 py-2 space-y-1 overflow-y-auto overflow-x-hidden no-scrollbar"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -72,10 +72,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 to={item.path}
                 aria-label={item.label}
                 title={item.label}
-                className={`group flex items-center justify-center lg:justify-between px-3 py-3 rounded-xl text-[15px] transition-colors whitespace-nowrap min-h-[48px] ${
+                className={`group flex items-center justify-center lg:justify-between px-3 py-3 rounded-xl text-[15px] transition-all duration-200 whitespace-nowrap min-h-[48px] active:scale-[0.98] ${
                   active
-                    ? 'font-bold text-zinc-950 dark:text-white'
-                    : 'font-normal text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                    ? 'font-bold text-zinc-950 dark:text-white bg-zinc-100/90 dark:bg-zinc-900/90 shadow-sm'
+                    : 'font-normal text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100/70 dark:hover:bg-zinc-900/70'
                 }`}
               >
                 <span className="flex items-center gap-4 min-w-0">
@@ -193,11 +193,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         </nav>
 
-        <div className="p-3 lg:p-4 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-3">
+        <div className="p-3 lg:p-4 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-3 overflow-hidden shrink-0">
           {profile && (
             <Link
               to="/profile"
-              className="hidden lg:flex items-center gap-3 px-2 py-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
+              className="hidden lg:flex items-center gap-3 px-2 py-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors min-w-0"
             >
               <div className="w-9 h-9 rounded-full p-[2px] nm-story-ring shrink-0">
                 <div className="w-full h-full rounded-full overflow-hidden bg-zinc-100 dark:bg-zinc-900 ring-2 ring-white dark:ring-black flex items-center justify-center">
@@ -213,7 +213,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   )}
                 </div>
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold truncate">{profile.displayName}</p>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
                   {profile.verificationStatus === 'verified'
@@ -224,8 +224,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </Link>
           )}
 
-          <div className="flex items-center justify-center lg:justify-between gap-2">
-            <span className="hidden lg:inline-flex">
+          <div className="flex items-center justify-center lg:justify-between gap-2 min-w-0">
+            <span className="hidden lg:inline-flex min-w-0 max-w-full">
               <LanguageSelector compact />
             </span>
             <button
@@ -233,42 +233,42 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? t('common.themeLight') : t('common.themeDark')}
               title={theme === 'dark' ? t('common.themeLight') : t('common.themeDark')}
-              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
+              className="min-w-[40px] min-h-[40px] shrink-0 flex items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-all active:scale-95"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
           </div>
-          <div className="hidden lg:block">
+          <div className="hidden lg:block w-full min-w-0 overflow-hidden">
             <PWAInstallButton />
           </div>
         </div>
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 min-w-0 max-w-full md:ps-[76px] lg:ps-60 xl:ps-64 flex flex-col min-h-dvh">
+      <div className="flex-1 min-w-0 max-w-full md:ps-[76px] lg:ps-[248px] xl:ps-[268px] flex flex-col min-h-dvh">
         {/* Compact Instagram-Style Mobile Top Bar */}
-        <header className="md:hidden sticky top-0 z-30 h-14 px-3.5 flex items-center justify-between gap-2 bg-white/95 dark:bg-black/95 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800/80">
+        <header className="md:hidden sticky top-0 z-30 h-14 px-2.5 sm:px-3.5 flex items-center justify-between gap-1.5 bg-white/95 dark:bg-black/95 backdrop-blur-md border-b border-zinc-200/90 dark:border-zinc-800/80">
           <Link to="/nearby" className="shrink-0">
-            <NearMeLogo size={26} />
+            <NearMeLogo size={25} />
           </Link>
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1 min-w-0 shrink-0">
             <PWAInstallButton compact />
             <LanguageSelector compact />
             <Link
               to="/notifications"
               aria-label={t('nav.notifications')}
-              className="relative min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+              className="relative min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center rounded-xl text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
             >
-              <Bell className="w-5 h-5" strokeWidth={1.9} />
+              <Bell className="w-[18px] h-[18px] sm:w-5 sm:h-5" strokeWidth={1.9} />
               {unreadNotificationsCount > 0 && (
-                <span className="absolute top-2 end-2 w-2 h-2 rounded-full bg-[#FF305C] ring-2 ring-white dark:ring-black" />
+                <span className="absolute top-1.5 end-1.5 w-2 h-2 rounded-full bg-[#FF305C] ring-2 ring-white dark:ring-black nm-online-pulse" />
               )}
             </Link>
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? t('common.themeLight') : t('common.themeDark')}
-              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+              className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center rounded-xl text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -340,8 +340,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
         >
-          <div className="max-w-sm w-full rounded-3xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-8 text-center space-y-5 shadow-2xl">
-            <div className="mx-auto w-24 h-24 rounded-full p-[3px] nm-story-ring flex items-center justify-center">
+          <div className="nm-modal-in max-w-sm w-full rounded-3xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-8 text-center space-y-5 shadow-2xl">
+            <div className="mx-auto w-24 h-24 rounded-full p-[3px] nm-story-ring flex items-center justify-center shadow-[0_0_40px_-8px_rgba(255,48,92,0.55)]">
               <div className="w-full h-full rounded-full overflow-hidden bg-zinc-100 dark:bg-zinc-900 ring-4 ring-white dark:ring-zinc-950 flex items-center justify-center">
                 {matchCelebration.peerPhoto ? (
                   <img
@@ -367,7 +367,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <Link
                 to={`/messages/${matchCelebration.matchId}`}
                 onClick={() => setMatchCelebration(null)}
-                className="w-full py-3 px-4 rounded-xl bg-[#FF305C] text-white text-sm font-semibold hover:bg-[#e11d48] transition-colors"
+                className="nm-btn-glow w-full py-3 px-4 rounded-xl bg-[#FF305C] text-white text-sm font-semibold hover:bg-[#e11d48]"
               >
                 {t('likes.startChat')}
               </Link>

@@ -153,7 +153,7 @@ export const ContactsManagementPage: React.FC = () => {
 
   return (
     <AppShell>
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div className="nm-fade-up max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-6">
         <div className="space-y-2">
           <h1 className="font-display text-2xl sm:text-3xl font-bold">
             {t('contacts.sectionTitle')}
@@ -179,7 +179,7 @@ export const ContactsManagementPage: React.FC = () => {
               <div
                 key={method}
                 data-testid={`contact-row-${method}`}
-                className="rounded-2xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-5 space-y-4"
+                className="nm-card-hover rounded-2xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-4 sm:p-5 space-y-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
@@ -245,7 +245,7 @@ export const ContactsManagementPage: React.FC = () => {
                       type="button"
                       disabled={busy}
                       onClick={() => handleSaveField(method)}
-                      className="px-4 py-2.5 rounded-xl bg-[#FF5277] text-white text-xs font-semibold hover:bg-[#FF5277]/90 disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
+                      className="nm-btn-glow px-4 py-2.5 rounded-xl bg-[#FF305C] text-white text-xs font-semibold hover:bg-[#e11d48] disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
                     >
                       {savedMethod === method ? (
                         <>

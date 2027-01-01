@@ -306,7 +306,7 @@ export const DiscoverPage: React.FC = () => {
 
   return (
     <AppShell>
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
+      <div className="nm-fade-up max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
         {/* Explore Header & Search */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <h1 className="font-display text-2xl font-extrabold tracking-tight">
@@ -418,7 +418,7 @@ export const DiscoverPage: React.FC = () => {
             </button>
           </form>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -504,7 +504,7 @@ export const DiscoverPage: React.FC = () => {
         {showFilters && (
           <form
             onSubmit={handleApply}
-            className="rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-5 space-y-4"
+            className="nm-modal-in rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-4 sm:p-5 space-y-4"
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
@@ -672,29 +672,29 @@ export const DiscoverPage: React.FC = () => {
 
         {/* Explore Results */}
         {loading ? (
-          <div className="grid grid-cols-3 gap-1 sm:gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 sm:gap-2">
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <div
                 key={i}
-                className="aspect-square rounded-sm sm:rounded-lg bg-zinc-100 dark:bg-zinc-900 animate-pulse"
+                className="aspect-square rounded-lg bg-zinc-100 dark:bg-zinc-900 animate-pulse"
               />
             ))}
           </div>
         ) : displayedResults.length === 0 ? (
-          <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 p-10 text-center max-w-md mx-auto space-y-3">
+          <div className="rounded-3xl border border-zinc-200 dark:border-zinc-800 p-8 sm:p-10 text-center max-w-md mx-auto space-y-3">
             <h2 className="font-display text-xl font-bold">{t('discover.emptyTitle')}</h2>
             <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('discover.emptyDesc')}</p>
             <button
               type="button"
               onClick={handleReset}
-              className="px-5 py-2.5 rounded-xl bg-[#FF305C] text-white text-xs font-semibold hover:bg-[#e11d48]"
+              className="nm-btn-glow px-5 py-2.5 rounded-xl bg-[#FF305C] text-white text-xs font-semibold hover:bg-[#e11d48]"
             >
               {t('discover.resetFilters')}
             </button>
           </div>
         ) : viewMode === 'grid' ? (
-          /* Instagram Explore 3-Column Photo Mosaic */
-          <div className="grid grid-cols-3 gap-1 sm:gap-2">
+          /* Instagram Explore Responsive Photo Mosaic */
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 sm:gap-2">
             {displayedResults.map((item) => {
               const { profile: p } = item;
               const hasPhoto = Boolean(p.mainPhotoUrl) && p.mainPhotoVisibility !== 'private';
@@ -703,7 +703,7 @@ export const DiscoverPage: React.FC = () => {
                   key={p.uid}
                   to={`/profile/${p.uid}`}
                   data-testid={`explore-tile-${p.uid}`}
-                  className="group relative aspect-square overflow-hidden bg-zinc-100 dark:bg-zinc-900 rounded-[4px] sm:rounded-lg block"
+                  className="group relative aspect-square overflow-hidden bg-zinc-100 dark:bg-zinc-900 rounded-lg block transition-shadow duration-200 hover:shadow-[0_12px_28px_-12px_rgba(255,48,92,0.35)]"
                 >
                   {hasPhoto ? (
                     <img

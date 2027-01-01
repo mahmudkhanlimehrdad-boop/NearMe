@@ -356,7 +356,7 @@ export const UserProfileViewPage: React.FC = () => {
 
   return (
     <AppShell>
-      <div className="max-w-[935px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
+      <div className="nm-fade-up max-w-[935px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
         {(errorMsg || toastMsg) && (
           <div className="fixed bottom-20 md:bottom-6 inset-x-4 z-40 max-w-md mx-auto pointer-events-none">
             <div
@@ -827,7 +827,7 @@ export const UserProfileViewPage: React.FC = () => {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
             <form
               onSubmit={handleReport}
-              className="max-w-md w-full rounded-2xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-6 space-y-4"
+              className="nm-modal-in max-w-md w-full rounded-3xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-6 space-y-4 shadow-2xl"
             >
               <h3 className="font-display text-lg font-bold text-zinc-900 dark:text-white">
                 {t('profile.reportUser')}

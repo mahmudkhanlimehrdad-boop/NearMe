@@ -15,10 +15,10 @@ export const LanguageSettingsPage: React.FC = () => {
 
   return (
     <AppShell>
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 sm:p-8 space-y-6">
+      <div className="nm-fade-up max-w-2xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <div className="rounded-3xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-5 sm:p-8 space-y-6">
           <div className="flex items-center gap-2.5">
-            <Globe className="w-5 h-5 text-[#FF5277]" />
+            <Globe className="w-5 h-5 text-[#FF305C] shrink-0" />
             <h1 className="font-display text-2xl font-bold">{t('profile.languageSettings')}</h1>
           </div>
 
@@ -48,10 +48,10 @@ export const LanguageSettingsPage: React.FC = () => {
             })}
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#202737] flex items-center justify-between">
-            <span className="text-xs text-slate-500 dark:text-[#A7AFBF] flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#9B7BFF]" />
-              <span>{formatLocalizedDate(new Date(), language)}</span>
+          <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-2 min-w-0">
+              <Calendar className="w-4 h-4 text-[#FF305C] shrink-0" />
+              <span className="truncate">{formatLocalizedDate(new Date(), language)}</span>
             </span>
             <LanguageSelector compact />
           </div>
@@ -90,19 +90,19 @@ export const AccountSettingsPage: React.FC = () => {
 
   return (
     <AppShell>
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        <div className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 p-6 sm:p-8 space-y-6">
+      <div className="nm-fade-up max-w-2xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <div className="rounded-3xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 p-5 sm:p-8 space-y-6">
           <h1 className="font-display text-2xl font-bold">{t('profile.accountSettings')}</h1>
 
           {/* Theme */}
-          <div className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 dark:bg-[#202737]">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900">
             <span className="text-sm font-medium">
               {theme === 'dark' ? t('common.themeDark') : t('common.themeLight')}
             </span>
             <button
               type="button"
               onClick={toggleTheme}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 text-xs font-semibold"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs font-semibold hover:border-[#FF305C]/40 transition-colors"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               <span>{theme === 'dark' ? t('common.themeLight') : t('common.themeDark')}</span>
@@ -161,18 +161,18 @@ export const AccountSettingsPage: React.FC = () => {
             <p className="text-xs text-slate-600 dark:text-[#A7AFBF]">
               {t('auth.deleteAccountConfirm')}
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
                 value={deleteConfirm}
                 onChange={(e) => setDeleteConfirm(e.target.value)}
                 placeholder="DELETE"
-                className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 text-xs"
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs"
               />
               <button
                 type="submit"
                 disabled={deleteConfirm !== 'DELETE' || deleting}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F05265] text-white text-xs font-semibold disabled:opacity-40"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF305C] text-white text-xs font-semibold disabled:opacity-40 whitespace-nowrap"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>{t('auth.deleteAccount')}</span>
@@ -232,8 +232,8 @@ export const NotificationsPage: React.FC = () => {
 
   return (
     <AppShell>
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        <div className="flex items-center justify-between gap-4">
+      <div className="nm-fade-up max-w-4xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-2xl font-bold">{t('notifications.title')}</h1>
           {notifications.some((n) => !n.read) && (
             <button

@@ -78,7 +78,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
   return (
     <article
       data-testid={`profile-card-${profile.uid}`}
-      className="rounded-2xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800/80 overflow-hidden flex flex-col"
+      className="nm-card-hover rounded-2xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800/80 overflow-hidden flex flex-col"
     >
       {/* Post Header (Instagram-style author bar) */}
       <header className="px-3.5 py-3 flex items-center justify-between gap-2.5">

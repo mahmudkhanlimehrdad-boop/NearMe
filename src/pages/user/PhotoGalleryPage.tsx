@@ -103,19 +103,19 @@ export const PhotoGalleryPage: React.FC = () => {
 
   return (
     <AppShell>
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <div className="nm-fade-up max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <h1 className="font-display text-2xl font-bold">{t('photos.title')}</h1>
-            <p className="text-xs text-slate-500 dark:text-[#A7AFBF] mt-1">{t('photos.subtitle')}</p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">{t('photos.subtitle')}</p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={uploadVisibility}
               onChange={(e) => setUploadVisibility(e.target.value as VisibilityLevel)}
               aria-label={t('photos.visibility')}
-              className="px-3 py-2 rounded-xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 text-xs"
+              className="px-3 py-2 rounded-xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs"
             >
               <option value="public">{t('contacts.visibilityPublic')}</option>
               <option value="matches">{t('contacts.visibilityMatches')}</option>
@@ -123,7 +123,7 @@ export const PhotoGalleryPage: React.FC = () => {
             </select>
 
             <label
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FF5277] text-white text-xs font-semibold cursor-pointer hover:bg-[#FF5277]/90 ${
+              className={`nm-btn-glow inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FF305C] text-white text-xs font-semibold cursor-pointer hover:bg-[#e11d48] whitespace-nowrap ${
                 photos.length >= 10 ? 'opacity-50 pointer-events-none' : ''
               }`}
             >
@@ -173,7 +173,7 @@ export const PhotoGalleryPage: React.FC = () => {
             {photos.map((photo, index) => (
               <div
                 key={photo.photoId}
-                className="rounded-3xl bg-white dark:bg-[#171C28] border border-slate-200 dark:border-white/10 overflow-hidden flex flex-col"
+                className="nm-card-hover rounded-3xl bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 overflow-hidden flex flex-col"
               >
                 <div className="relative aspect-[4/4] bg-[#202737]">
                   <img

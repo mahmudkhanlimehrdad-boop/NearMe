@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CheckCircle2, Eye, EyeOff, KeyRound, LogIn, Mail, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { isAdult18Plus } from '../../utils/validation';
@@ -141,7 +141,8 @@ const ProfileRecoveryAlert: React.FC = () => {
 const AuthErrorAlert: React.FC<{
   errorDetail: GoogleAuthErrorDetail | null;
   language: string;
-}> = ({ errorDetail, language }) => {
+  prefillEmail?: string;
+}> = ({ errorDetail, language, prefillEmail }) => {
   if (!errorDetail) return null;
 
   return (
@@ -151,7 +152,11 @@ const AuthErrorAlert: React.FC<{
     >
       <p>{errorDetail.message}</p>
       {errorDetail.isEmailAlreadyInUse && (
-        <Link to="/login" className="inline-block font-semibold text-[#FF305C] hover:underline">
+        <Link
+          to="/login"
+          state={prefillEmail ? { email: prefillEmail } : undefined}
+          className="inline-block font-semibold text-[#FF305C] hover:underline"
+        >
           {language === 'fa' ? 'رفتن به صفحه ورود' : 'Go to Sign In'}
         </Link>
       )}
@@ -276,7 +281,11 @@ export const RegisterPage: React.FC = () => {
       </div>
 
       <ProfileRecoveryAlert />
-      <AuthErrorAlert errorDetail={errorDetail} language={language} />
+      <AuthErrorAlert
+        errorDetail={errorDetail}
+        language={language}
+        prefillEmail={email.trim().toLowerCase()}
+      />
 
       <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
         <div>
@@ -415,10 +424,12 @@ export const RegisterPage: React.FC = () => {
 export const LoginPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const { firebaseUser, account, language, loginWithEmail, clearLastAuthError } = useApp();
   const isFa = language === 'fa';
+  const prefilledEmail = ((location.state as { email?: string } | null)?.email || '').trim();
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(prefilledEmail);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorDetail, setErrorDetail] = useState<GoogleAuthErrorDetail | null>(null);
